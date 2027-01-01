@@ -1,29 +1,20 @@
-# Rust / Cargo
-/target/
+/target
 **/*.rs.bk
-*.pdb
+*.png
+!assets/**/*.png
+!docs/**/*.png
+!app-android/android/res/**/*.png
+.DS_Store
+__pycache__/
+*.pyc
 
-# Android / Build outputs
-*.apk
-*.aab
-*.idsig
-*.so
+# FireBrowser build outputs & sensitive secrets
 /build/
-/dist/
-
-# Sensitive signing & secret files (NEVER commit)
+*.apk
+*.idsig
 *.keystore
 *.jks
 *.p12
-*.pfx
 *.pem
 *.key
 .env
-.env.*
-secrets/
-
-# OS / Editor
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/

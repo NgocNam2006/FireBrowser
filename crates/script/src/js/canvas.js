@@ -1,0 +1,1338 @@
+// Canvas 2D (HTML §4.12.5): CanvasRenderingContext2D / OffscreenCanvas /
+// OffscreenCanvasRenderingContext2D drawing through the native rasterizer
+// (crates/gfx: anti-aliased fill/stroke, dashes, clipping, gradients,
+// patterns, compositing/blend modes, shadows, image drawing, text with the
+// engine fonts), Path2D (incl. SVG path data), TextMetrics, ImageData,
+// ImageBitmap / createImageBitmap, ImageBitmapRenderingContext, toDataURL /
+// toBlob (PNG, JPEG). The bitmap of a connected <canvas> is handed to the
+// engine for painting (a detached one when it is inserted). Experimental
+// software WebGL1 is in webgl.js; WebGL2 / WebGPU contexts remain unavailable.
+//
+// Loaded on first use (lazy.js): the interfaces become globals and the
+// __rhNative hooks are defined then; the HTMLCanvasElement members,
+// createImageBitmap and the clone codec entries are installed eagerly and
+// call into __hooks.
+(function (bindings, exports) {
+  'use strict';
+  // The engine's own timers and the interfaces as they were at startup:
+  // a page may replace or remove the globals before the first use.
+  const { g, N, setTimeout, queueMicrotask, defineProperty, getOwnPropertyDescriptor, Symbol, Map, Set, WeakMap, cloneCodec } = bindings;
+  const HTMLCanvasElement = bindings.HTMLCanvasElementC, HTMLImageElement = bindings.HTMLImageElementC, HTMLVideoElement = bindings.HTMLVideoElementC;
+  // Where pixels pass, the constructors as they were at startup.
+  const { create, PixelView: Uint8ClampedArray, ByteView: Uint8Array } = bindings;
+  const define = (name, value) => defineProperty(exports, name, { value, writable: true, configurable: true });
+  const hidden = (o, k, v) => defineProperty(o, k, { value: v, writable: true, configurable: true });
+  const hooks = {};
+  defineProperty(exports, '__hooks', { value: hooks });
+  const isA = (x, C) => typeof C === 'function' && x instanceof C;
+  const tag = (C, name) => defineProperty(C.prototype, Symbol.toStringTag, { value: name, configurable: true });
+  const S = Symbol('canvas');
+  const ILLEGAL = () => { throw new TypeError('Illegal constructor'); };
+  const domError = (msg, name) => new g.DOMException(msg, name);
+
+  // -------------------------------------------------------------- colors
+  const NAMED = { black: '000000', white: 'ffffff', red: 'ff0000', green: '008000', blue: '0000ff', yellow: 'ffff00', cyan: '00ffff', aqua: '00ffff', magenta: 'ff00ff', fuchsia: 'ff00ff', gray: '808080', grey: '808080', silver: 'c0c0c0', maroon: '800000', olive: '808000', lime: '00ff00', navy: '000080', purple: '800080', teal: '008080', orange: 'ffa500', pink: 'ffc0cb', brown: 'a52a2a', gold: 'ffd700', indigo: '4b0082', violet: 'ee82ee', coral: 'ff7f50', salmon: 'fa8072', tomato: 'ff6347', crimson: 'dc143c', darkgray: 'a9a9a9', lightgray: 'd3d3d3', darkblue: '00008b', darkred: '8b0000', darkgreen: '006400', lightblue: 'add8e6', lightgreen: '90ee90', beige: 'f5f5dc', khaki: 'f0e68c', turquoise: '40e0d0', chocolate: 'd2691e', tan: 'd2b48c', skyblue: '87ceeb', steelblue: '4682b4', slategray: '708090', whitesmoke: 'f5f5f5', ivory: 'fffff0', lavender: 'e6e6fa', plum: 'dda0dd', orchid: 'da70d6', royalblue: '4169e1', dodgerblue: '1e90ff', firebrick: 'b22222', seagreen: '2e8b57', forestgreen: '228b22', hotpink: 'ff69b4', deeppink: 'ff1493', midnightblue: '191970', darkorange: 'ff8c00', rebeccapurple: '663399' };
+  // `noContext`: no style context (OffscreenCanvas), where colors
+  // depending on one (font-relative lengths) are invalid.
+  function parseColor(str, noContext) {
+    let s = String(str).trim().toLowerCase();
+    if (s === 'transparent') return [0, 0, 0, 0];
+    if (NAMED[s]) s = '#' + NAMED[s];
+    let m;
+    if ((m = /^#([0-9a-f]{3,8})$/.exec(s))) {
+      let h = m[1];
+      if (h.length === 3 || h.length === 4) h = h.split('').map((c) => c + c).join('');
+      if (h.length !== 6 && h.length !== 8) return null;
+      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1];
+    }
+    // The common legacy form `rgb(r, g, b)` / `rgba(r, g, b, a)` with
+    // integer channels and a plain decimal alpha, parsed here (charts set
+    // many distinct ones); everything else goes to the CSS parser.
+    if (s.charCodeAt(0) === 114) { const f = legacyRgb(s); if (f) return f; }
+    // Every other CSS color (functions, named, Color 4/5), gamut mapped.
+    const r = N.canvasColor(s, !!noContext);
+    if (!r) return null;
+    const c = r.slice(0, 4);
+    // Non-legacy colors (color-mix(), relative colors, color(), lab(), ...)
+    // serialize as color(srgb r g b [/ a]).
+    if (r[4] === false) {
+      const num = (x) => String(+x.toFixed(6));
+      defineProperty(c, 'css', { value: `color(srgb ${num(r[5])} ${num(r[6])} ${num(r[7])}${c[3] < 1 ? ' / ' + num(c[3]) : ''})` });
+    }
+    return c;
+  }
+  // `rgb(` / `rgba(` with comma-separated unsigned integers and an optional
+  // unsigned decimal alpha (no exponents, signs or percentages), else null.
+  function legacyRgb(s) {
+    const open = s.startsWith('rgba(') ? 5 : s.startsWith('rgb(') ? 4 : 0;
+    if (!open || s.charCodeAt(s.length - 1) !== 41) return null;
+    const out = [0, 0, 0, 1];
+    let k = 0, i = open;
+    const end = s.length - 1;
+    while (true) {
+      while (i < end && s.charCodeAt(i) === 32) i++;
+      const start = i;
+      let v = 0, digits = 0, dot = false, fracDigits = 0;
+      for (; i < end; i++) {
+        const c = s.charCodeAt(i);
+        if (c >= 48 && c <= 57) { if (dot) fracDigits++; else v = v * 10 + (c - 48); digits++; }
+        else if (c === 46 && !dot && k === 3) dot = true;
+        else break;
+      }
+      if (!digits || (dot && !fracDigits)) return null;
+      out[k] = k < 3 ? Math.min(255, v) : Math.min(1, dot ? parseFloat(s.slice(start, i)) : v);
+      k++;
+      while (i < end && s.charCodeAt(i) === 32) i++;
+      if (i === end) break;
+      if (s.charCodeAt(i) !== 44 || k === 4) return null;
+      i++;
+    }
+    return k === 3 || k === 4 ? out : null;
+  }
+  // Parsed colors by source text: [serialization, rgba] or null. Pages
+  // set the same few colors over and over.
+  const colorCache = new Map();
+  // A color for a 2D context: `currentcolor` is the canvas element's
+  // computed color when it has one (black otherwise).
+  // (Without a regular expression or a lower-cased copy per color set.)
+  function isCurrentColor(text) {
+    if (text.length < 12 || text.length > 64 || text.indexOf('(') >= 0) return false;
+    return text.trim().toLowerCase() === 'currentcolor';
+  }
+  function contextColor(ctx, v) {
+    const el = ctx[S].el;
+    let e, text = String(v);
+    if (el && isCurrentColor(text)) {
+      let c = null;
+      try { if (el.isConnected && g.getComputedStyle) c = g.getComputedStyle(el).color; } catch (e2) {}
+      text = c || 'black';
+      e = parseColorCached(text, false);
+    } else e = parseColorCached(v, !el);
+    // Painted in the canvas's color space (the serialization stays sRGB).
+    const space = surfaceSpace(ctx[S].surface);
+    if (e && space !== 'srgb') {
+      const wide = N.canvasColor(text, !el, space);
+      const rgb = wide ? wide.slice(0, 3) : convertRgb8(e[1], 'srgb', space);
+      e = [e[0], rgb.concat([e[1][3]])];
+    }
+    return e;
+  }
+  function parseColorCached(v, noContext) {
+    const s = String(v);
+    const key = noContext ? '\u0001' + s : s;
+    let e = colorCache.get(key);
+    if (e === undefined) {
+      const c = parseColor(s, noContext);
+      e = c ? [serializeColor(c), c] : null;
+      if (colorCache.size >= 512) colorCache.clear();
+      colorCache.set(key, e);
+    }
+    return e;
+  }
+  function serializeColor(c) {
+    if (c.css) return c.css;
+    const hex = (v) => v.toString(16).padStart(2, '0');
+    return c[3] === 1 ? `#${hex(c[0])}${hex(c[1])}${hex(c[2])}` : `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${+c[3].toFixed(3)})`;
+  }
+
+  // ---------------------------------------------- gradients and patterns
+
+  // ---------------------------------------------- gradients and patterns
+  class CanvasGradient {
+    constructor() { ILLEGAL(); }
+    addColorStop(offset, color) {
+      offset = +offset;
+      if (!Number.isFinite(offset)) throw new TypeError("Failed to execute 'addColorStop' on 'CanvasGradient': The provided double value is non-finite.");
+      if (!(offset >= 0 && offset <= 1)) throw domError(`Failed to execute 'addColorStop' on 'CanvasGradient': The provided value (${offset}) is outside the range (0.0, 1.0).`, 'IndexSizeError');
+      const e = parseColorCached(color, this[S].noContext), c = e && e[1];
+      if (!c) throw domError(`Failed to execute 'addColorStop' on 'CanvasGradient': The value provided ('${color}') could not be parsed as a color.`, 'SyntaxError');
+      const stops = this[S].stops;
+      let i = stops.length;
+      while (i > 0 && stops[i - 1][0] > offset) i--;
+      stops.splice(i, 0, [offset, c]);
+    }
+  }
+  tag(CanvasGradient, 'CanvasGradient');
+  class CanvasPattern {
+    constructor() { ILLEGAL(); }
+    setTransform(m = {}) { const x = g.DOMMatrix.fromMatrix(m); this[S].matrix = [x.a, x.b, x.c, x.d, x.e, x.f]; }
+  }
+  tag(CanvasPattern, 'CanvasPattern');
+  function paintOf(style, solid) {
+    if (style instanceof CanvasGradient) {
+      const st = style[S];
+      // Degenerate gradients (a linear one whose points coincide, a radial
+      // one with equal circles) paint nothing.
+      if ((st.type === 'linear' && st.x0 === st.x1 && st.y0 === st.y1) || (st.type === 'radial' && st.x0 === st.x1 && st.y0 === st.y1 && st.r0 === st.r1)) return [0, 0, 0, 0];
+      const stops = st.stops.flatMap(([o, c]) => [o, c[0], c[1], c[2], c[3]]);
+      return Object.assign({}, st, { kind: st.type, stops });
+    }
+    if (style instanceof CanvasPattern) {
+      const st = style[S];
+      let matrix = st.matrix;
+      // The pattern transform follows the mapping from raster pixels to
+      // SVG coordinates, even after CanvasPattern.setTransform().
+      if (st.vectorScale) {
+        const [sx, sy] = st.vectorScale;
+        const [a,b,c,d,e,f] = matrix || [1,0,0,1,0,0];
+        matrix = [a*sx, b*sx, c*sy, d*sy, e, f];
+      }
+      return { kind: 'pattern', pattern: style, repetition: st.repetition, matrix };
+    }
+    return solid;
+  }
+
+  // ----------------------------------------------------------------- paths
+  // A path is a native object (canvas2d/path.rs) that records operations
+  // (0 move, 1 line, 2 quad, 3 cubic, 4 close) with points mapped by the
+  // matrix given with each: the context's transform for the current path,
+  // none for Path2D objects, which are in user space. The natives convert
+  // the arguments and ignore a call with one that is not finite.
+  const IDENT = [1, 0, 0, 1, 0, 0];
+  // (No rest array or callback per call.)
+  function ok() { for (let i = 0; i < arguments.length; i++) if (!Number.isFinite(arguments[i])) return false; return true; }
+  // Fixed-arity forms for the hot operations (no rest array per call).
+  const fin = Number.isFinite;
+  const ok4 = (a, b, c, d) => fin(a) && fin(b) && fin(c) && fin(d);
+  const ok6 = (a, b, c, d, e, f) => fin(a) && fin(b) && fin(c) && fin(d) && fin(e) && fin(f);
+  // The radii argument, converted: a list of [x, y].
+  function radiiOf(radii = 0) {
+    const list = (radii !== null && typeof radii === 'object' && typeof radii[Symbol.iterator] === 'function') ? Array.from(radii) : [radii];
+    return list.map((v) => {
+      if (v === null || typeof v !== 'object') { const r = +v; return [r, r]; }
+      const x = v.x, rx = x === undefined ? 0 : +x, y = v.y;
+      return [rx, y === undefined ? 0 : +y];
+    });
+  }
+  // HTML "roundRect(x, y, w, h, radii)": radii are numbers or
+  // DOMPointInit (elliptical corners); negative sizes mirror the corners.
+  function roundRect(path, m, x, y, w, h, norm) {
+    if (!ok4(x, y, w, h)) return;
+    if (norm.length < 1 || norm.length > 4) throw new RangeError(`Failed to execute 'roundRect': ${norm.length} radii provided. Between one and four radii are necessary.`);
+    for (const r of norm) {
+      if (!ok(r[0], r[1])) return;
+      if (r[0] < 0 || r[1] < 0) throw new RangeError("Failed to execute 'roundRect': Radii must not be negative.");
+    }
+    const n = norm.length;
+    let [ul, ur, lr, ll] = n === 1 ? [norm[0], norm[0], norm[0], norm[0]] : n === 2 ? [norm[0], norm[1], norm[0], norm[1]] : n === 3 ? [norm[0], norm[1], norm[2], norm[1]] : norm;
+    if (w < 0) { [ul, ur] = [ur, ul]; [ll, lr] = [lr, ll]; }
+    if (h < 0) { [ul, ll] = [ll, ul]; [ur, lr] = [lr, ur]; }
+    const top = ul[0] + ur[0], right = ur[1] + lr[1], bottom = lr[0] + ll[0], left = ul[1] + ll[1];
+    const fit = (len, sum) => (sum > 0 ? Math.abs(len) / sum : Infinity);
+    const f = Math.min(1, fit(w, top), fit(h, right), fit(w, bottom), fit(h, left));
+    [ul, ur, lr, ll] = [ul, ur, lr, ll].map((r) => [r[0] * f, r[1] * f]);
+    const sx = w < 0 ? -1 : 1, sy = h < 0 ? -1 : 1;
+    const corner = (cx, cy, r, fromX, fromY, toX, toY) => {
+      if (r[0] > 0 && r[1] > 0) {
+        const a0 = Math.atan2((fromY - cy) / r[1], (fromX - cx) / r[0]);
+        const a1 = Math.atan2((toY - cy) / r[1], (toX - cx) / r[0]);
+        N.canvasEllipse(path, m, cx, cy, r[0], r[1], 0, a0, a1, sx * sy < 0);
+      } else N.canvasLineTo(path, m, toX, toY);
+    };
+    N.canvasMoveTo(path, m, x + sx * ul[0], y);
+    N.canvasLineTo(path, m, x + w - sx * ur[0], y);
+    corner(x + w - sx * ur[0], y + sy * ur[1], ur, x + w - sx * ur[0], y, x + w, y + sy * ur[1]);
+    N.canvasLineTo(path, m, x + w, y + h - sy * lr[1]);
+    corner(x + w - sx * lr[0], y + h - sy * lr[1], lr, x + w, y + h - sy * lr[1], x + w - sx * lr[0], y + h);
+    N.canvasLineTo(path, m, x + sx * ll[0], y + h);
+    corner(x + sx * ll[0], y + h - sy * ll[1], ll, x + sx * ll[0], y + h, x, y + h - sy * ll[1]);
+    N.canvasLineTo(path, m, x, y + sy * ul[1]);
+    corner(x + sx * ul[0], y + sy * ul[1], ul, x, y + sy * ul[1], x + sx * ul[0], y);
+    N.canvasClose(path);
+    N.canvasMoveTo(path, m, x, y);
+  }
+  class Path2D {
+    constructor(arg) {
+      const p = Object.create(new.target ? new.target.prototype : Path2D.prototype);
+      hidden(p, S, N.canvasPath(arg instanceof Path2D ? arg[S] : undefined));
+      if (typeof arg === 'string') parseSvgPath(p[S], arg);
+      return p;
+    }
+    addPath(path, m) {
+      const mat = m ? g.DOMMatrix.fromMatrix(m) : null;
+      const t = mat ? [mat.a, mat.b, mat.c, mat.d, mat.e, mat.f] : IDENT;
+      if (!t.every(Number.isFinite)) return;
+      N.canvasPathAdd(this[S], path[S], t);
+    }
+  }
+  // The path methods of Path2D and of the context (CanvasPath), with
+  // fixed parameter lists: plain calls without rest or spread arrays.
+  const PATH2D_METHODS = {
+    moveTo(x, y) { N.canvasMoveTo(this[S], null, x, y); },
+    lineTo(x, y) { N.canvasLineTo(this[S], null, x, y); },
+    quadraticCurveTo(cx, cy, x, y) { N.canvasQuadTo(this[S], null, cx, cy, x, y); },
+    bezierCurveTo(a, b, c, d, x, y) { N.canvasCubicTo(this[S], null, a, b, c, d, x, y); },
+    closePath() { N.canvasClose(this[S]); },
+    ellipse(x, y, rx, ry, rot, a0, a1, ccw) { N.canvasEllipse(this[S], null, x, y, rx, ry, rot, a0, a1, ccw); },
+    arc(x, y, r, a0, a1, ccw) { N.canvasArc(this[S], null, x, y, r, a0, a1, ccw); },
+    arcTo(x1, y1, x2, y2, r) { N.canvasArcTo(this[S], null, x1, y1, x2, y2, r); },
+    rect(x, y, w, h) { N.canvasRect(this[S], null, x, y, w, h); },
+    roundRect(x, y, w, h, radii) { roundRect(this[S], null, +x, +y, +w, +h, radiiOf(radii)); },
+  };
+  // (The arguments are converted before the state is read: a conversion can
+  // run the page's code.)
+  const CTX_PATH_METHODS = {
+    moveTo(x, y) { x = +x; y = +y; const o = this[S]; N.canvasMoveTo(o.path, o.state.m, x, y); },
+    lineTo(x, y) { x = +x; y = +y; const o = this[S]; N.canvasLineTo(o.path, o.state.m, x, y); },
+    quadraticCurveTo(cx, cy, x, y) { cx = +cx; cy = +cy; x = +x; y = +y; const o = this[S]; N.canvasQuadTo(o.path, o.state.m, cx, cy, x, y); },
+    bezierCurveTo(a, b, c, d, x, y) { a = +a; b = +b; c = +c; d = +d; x = +x; y = +y; const o = this[S]; N.canvasCubicTo(o.path, o.state.m, a, b, c, d, x, y); },
+    closePath() { const o = this[S]; N.canvasClose(o.path); },
+    ellipse(x, y, rx, ry, rot, a0, a1, ccw) { x = +x; y = +y; rx = +rx; ry = +ry; rot = +rot; a0 = +a0; a1 = +a1; const o = this[S]; N.canvasEllipse(o.path, o.state.m, x, y, rx, ry, rot, a0, a1, ccw); },
+    arc(x, y, r, a0, a1, ccw) { x = +x; y = +y; r = +r; a0 = +a0; a1 = +a1; const o = this[S]; N.canvasArc(o.path, o.state.m, x, y, r, a0, a1, ccw); },
+    arcTo(x1, y1, x2, y2, r) { x1 = +x1; y1 = +y1; x2 = +x2; y2 = +y2; r = +r; const o = this[S]; N.canvasArcTo(o.path, o.state.m, x1, y1, x2, y2, r); },
+    rect(x, y, w, h) { x = +x; y = +y; w = +w; h = +h; const o = this[S]; N.canvasRect(o.path, o.state.m, x, y, w, h); },
+    roundRect(x, y, w, h, radii) { x = +x; y = +y; w = +w; h = +h; radii = radiiOf(radii); const o = this[S]; roundRect(o.path, o.state.m, x, y, w, h, radii); },
+  };
+  for (const k of Object.keys(PATH2D_METHODS)) hidden(Path2D.prototype, k, PATH2D_METHODS[k]);
+  tag(Path2D, 'Path2D');
+  function parseSvgPath(st, d) {
+    const toks = String(d).match(/[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g) || [];
+    let i = 0, cmd = '', cx = 0, cy = 0, sx = 0, sy = 0, lcx = 0, lcy = 0, lastCmd = '';
+    const num = () => parseFloat(toks[i++]);
+    while (i < toks.length) {
+      if (/[A-Za-z]/.test(toks[i])) cmd = toks[i++];
+      const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
+      const ox = rel ? cx : 0, oy = rel ? cy : 0;
+      switch (C) {
+        case 'M': cx = ox + num(); cy = oy + num(); N.canvasMoveTo(st, null, cx, cy); sx = cx; sy = cy; cmd = rel ? 'l' : 'L'; break;
+        case 'L': cx = ox + num(); cy = oy + num(); N.canvasLineTo(st, null, cx, cy); break;
+        case 'H': cx = (rel ? cx : 0) + num(); N.canvasLineTo(st, null, cx, cy); break;
+        case 'V': cy = (rel ? cy : 0) + num(); N.canvasLineTo(st, null, cx, cy); break;
+        case 'C': { const a = ox + num(), b = oy + num(), c = ox + num(), e = oy + num(); cx = ox + num(); cy = oy + num(); N.canvasCubicTo(st, null, a, b, c, e, cx, cy); lcx = c; lcy = e; break; }
+        case 'S': { const a = /[CS]/.test(lastCmd) ? 2 * cx - lcx : cx, b = /[CS]/.test(lastCmd) ? 2 * cy - lcy : cy; const c = ox + num(), e = oy + num(); cx = ox + num(); cy = oy + num(); N.canvasCubicTo(st, null, a, b, c, e, cx, cy); lcx = c; lcy = e; break; }
+        case 'Q': { const a = ox + num(), b = oy + num(); cx = ox + num(); cy = oy + num(); N.canvasQuadTo(st, null, a, b, cx, cy); lcx = a; lcy = b; break; }
+        case 'T': { const a = /[QT]/.test(lastCmd) ? 2 * cx - lcx : cx, b = /[QT]/.test(lastCmd) ? 2 * cy - lcy : cy; cx = ox + num(); cy = oy + num(); N.canvasQuadTo(st, null, a, b, cx, cy); lcx = a; lcy = b; break; }
+        case 'A': { const rx = num(), ry = num(), rot = num(), large = num(), sweep = num(); const x = ox + num(), y = oy + num(); svgArc(st, cx, cy, rx, ry, rot, large, sweep, x, y); cx = x; cy = y; break; }
+        case 'Z': N.canvasClose(st); cx = sx; cy = sy; break;
+        default: i++;
+      }
+      lastCmd = C;
+      if (Number.isNaN(cx) || Number.isNaN(cy)) break;
+    }
+  }
+  function svgArc(st, x1, y1, rx, ry, phiDeg, fa, fs, x2, y2) {
+    if (!rx || !ry) { N.canvasLineTo(st, null, x2, y2); return; }
+    rx = Math.abs(rx); ry = Math.abs(ry);
+    const phi = (phiDeg * Math.PI) / 180, cp = Math.cos(phi), sp = Math.sin(phi);
+    const dx = (x1 - x2) / 2, dy = (y1 - y2) / 2;
+    const x1p = cp * dx + sp * dy, y1p = -sp * dx + cp * dy;
+    const lam = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+    if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
+    const sign = fa === fs ? -1 : 1;
+    const nm = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+    const co = sign * Math.sqrt(Math.max(0, nm / (rx * rx * y1p * y1p + ry * ry * x1p * x1p)));
+    const cxp = (co * rx * y1p) / ry, cyp = (-co * ry * x1p) / rx;
+    const cx = cp * cxp - sp * cyp + (x1 + x2) / 2, cy = sp * cxp + cp * cyp + (y1 + y2) / 2;
+    const ang = (ux, uy, vx, vy) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    const t1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+    let dt = ang((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
+    if (!fs && dt > 0) dt -= 2 * Math.PI; else if (fs && dt < 0) dt += 2 * Math.PI;
+    N.canvasEllipse(st, null, cx, cy, rx, ry, phi, t1, t1 + dt, !fs);
+  }
+  // Point-in-path (device space) by flattening curves.
+  function flattenOps(ops) {
+    const polys = [];
+    let cur = null, last = [0, 0], start = [0, 0];
+    for (let i = 0; i < ops.length;) {
+      const op = ops[i];
+      if (op === 0) { cur = [[ops[i + 1], ops[i + 2]]]; polys.push(cur); last = start = cur[0]; i += 3; }
+      else if (op === 1) { if (!cur) { cur = [last]; polys.push(cur); } last = [ops[i + 1], ops[i + 2]]; cur.push(last); i += 3; }
+      else if (op === 2 || op === 3) {
+        const n = op === 2 ? 2 : 3;
+        const pts = [last]; for (let j = 0; j < n; j++) pts.push([ops[i + 1 + 2 * j], ops[i + 2 + 2 * j]]);
+        if (!cur) { cur = [last]; polys.push(cur); }
+        for (let s = 1; s <= 12; s++) {
+          const t = s / 12, u = 1 - t;
+          cur.push(n === 2 ? [u * u * pts[0][0] + 2 * u * t * pts[1][0] + t * t * pts[2][0], u * u * pts[0][1] + 2 * u * t * pts[1][1] + t * t * pts[2][1]]
+            : [u * u * u * pts[0][0] + 3 * u * u * t * pts[1][0] + 3 * u * t * t * pts[2][0] + t * t * t * pts[3][0], u * u * u * pts[0][1] + 3 * u * u * t * pts[1][1] + 3 * u * t * t * pts[2][1] + t * t * t * pts[3][1]]);
+        }
+        last = pts[n];
+        i += 1 + 2 * n;
+      } else { if (cur) { cur = null; last = start; } i += 1; }
+    }
+    return polys;
+  }
+  function pointInPolys(polys, x, y, evenOdd) {
+    let wind = 0;
+    for (const pts of polys) for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if ((a[1] <= y) !== (b[1] <= y)) {
+        const xi = a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]);
+        if (xi > x) wind += evenOdd ? 1 : a[1] < b[1] ? 1 : -1;
+      }
+    }
+    return evenOdd ? wind % 2 === 1 : wind !== 0;
+  }
+  function nearPolyline(polys, x, y, hw) {
+    for (const pts of polys) for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+      // (Not a line: the points of a flattened curve can differ by a rounding.)
+      if (!(len > 1e-12)) continue;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len));
+      if (Math.hypot(x - (ax + t * dx), y - (ay + t * dy)) <= hw) return true;
+    }
+    return false;
+  }
+
+  // SVG geometry (svg.js): path data → flattened subpaths with a closed flag.
+  define('svgPathPolys', (d) => {
+    const ops = N.canvasPathNumbers(new Path2D(String(d))[S]);
+    const out = [];
+    let cur = null, last = [0, 0];
+    for (let i = 0; i < ops.length;) {
+      const op = ops[i];
+      if (op === 0) { cur = { pts: [[ops[i + 1], ops[i + 2]]], closed: false }; out.push(cur); last = cur.pts[0]; i += 3; }
+      else if (op === 1) { if (!cur) { cur = { pts: [last], closed: false }; out.push(cur); } last = [ops[i + 1], ops[i + 2]]; cur.pts.push(last); i += 3; }
+      else if (op === 2 || op === 3) {
+        const n = op === 2 ? 2 : 3;
+        const p = [last]; for (let j = 0; j < n; j++) p.push([ops[i + 1 + 2 * j], ops[i + 2 + 2 * j]]);
+        if (!cur) { cur = { pts: [last], closed: false }; out.push(cur); }
+        for (let s = 1; s <= 32; s++) {
+          const t = s / 32, u = 1 - t;
+          cur.pts.push(n === 2 ? [u * u * p[0][0] + 2 * u * t * p[1][0] + t * t * p[2][0], u * u * p[0][1] + 2 * u * t * p[1][1] + t * t * p[2][1]]
+            : [u * u * u * p[0][0] + 3 * u * u * t * p[1][0] + 3 * u * t * t * p[2][0] + t * t * t * p[3][0], u * u * u * p[0][1] + 3 * u * u * t * p[1][1] + 3 * u * t * t * p[2][1] + t * t * t * p[3][1]]);
+        }
+        last = p[n];
+        i += 1 + 2 * n;
+      } else { if (cur) { cur.closed = true; last = cur.pts[0]; cur = null; } i += 1; }
+    }
+    return out;
+  });
+  define('measureText', (text, font) => {
+    const r = N.canvasMeasureText(String(text), String(font));
+    return { width: r[0], ascent: r[1], descent: r[2], fontAscent: r[3], fontDescent: r[4], inkLeft: r[5], inkRight: r[6], size: r[7] };
+  });
+
+  // -------------------------------------------------------- color spaces
+  // PredefinedColorSpace: 8-bit canvas and ImageData pixels are encoded in
+  // one of these spaces and converted (through linear-light sRGB) when
+  // they move between spaces.
+  const COLOR_SPACES = ['srgb', 'display-p3', 'srgb-linear', 'display-p3-linear'];
+  function colorSpaceOf(settings, fallback, what) {
+    const v = settings && settings.colorSpace;
+    if (v === undefined) return fallback;
+    const cs = String(v);
+    if (!COLOR_SPACES.includes(cs)) throw new TypeError(`Failed to read the 'colorSpace' property from '${what}': The provided value '${cs}' is not a valid enum value of type PredefinedColorSpace.`);
+    return cs;
+  }
+  const srgbDecode = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const srgbEncode = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const P3_TO_SRGB = [1.2249401, -0.2249404, 0, -0.0420569, 1.0420571, 0, -0.0196376, -0.0786361, 1.0982735];
+  const SRGB_TO_P3 = [0.8224621, 0.177538, 0, 0.0331941, 0.9668058, 0, 0.0170827, 0.0723974, 0.9105199];
+  const mul3 = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+  // Linear-light sRGB of an encoded [0, 1] triple, and back.
+  function toLinearSrgb(space, v) {
+    const lin = space === 'srgb' || space === 'display-p3' ? v.map(srgbDecode) : v;
+    return space === 'display-p3' || space === 'display-p3-linear' ? mul3(P3_TO_SRGB, lin) : lin;
+  }
+  function fromLinearSrgb(space, lin) {
+    const v = space === 'display-p3' || space === 'display-p3-linear' ? mul3(SRGB_TO_P3, lin) : lin;
+    return space === 'srgb' || space === 'display-p3' ? v.map((c) => srgbEncode(Math.max(0, c))) : v;
+  }
+  // An 8-bit RGB triple converted between spaces (clamped).
+  function convertRgb8(rgb, from, to) {
+    const out = fromLinearSrgb(to, toLinearSrgb(from, [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255]));
+    return out.map((c) => Math.max(0, Math.min(255, Math.round(c * 255))));
+  }
+  // RGBA pixels converted between spaces (alpha unchanged); a new array.
+  function convertPixels(data, from, to) {
+    if (from === to || !data.length) return data;
+    const out = new Uint8ClampedArray(data.length);
+    const memo = new Map();
+    for (let i = 0; i < data.length; i += 4) {
+      const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      let c = memo.get(key);
+      if (!c) { c = convertRgb8([data[i], data[i + 1], data[i + 2]], from, to); memo.set(key, c); }
+      out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; out[i + 3] = data[i + 3];
+    }
+    return out;
+  }
+  const surfaceSpace = (sf) => (sf && sf.colorSpace) || 'srgb';
+
+  // ------------------------------------------------------------- ImageData
+  function holdImageData(o, data, width, height, colorSpace, pixelFormat) {
+    hidden(o, S, { data, width, height, colorSpace, pixelFormat });
+    N.canvasImageData(o, data, width, height, colorSpace);
+    return o;
+  }
+  // One around pixels the engine read, `data` being one of its own arrays.
+  // (No `instanceof`: a page can answer for that.)
+  const imageDataOf = (data, width, height, colorSpace) => holdImageData(create(ImageData.prototype), data, width, height, colorSpace, 'rgba-unorm8');
+  class ImageData {
+    constructor(a, b, c, d) {
+      let data, w, h, settings;
+      if (a instanceof Uint8ClampedArray) {
+        data = a; w = b >>> 0;
+        if (!data.length || data.length % 4) throw domError("Failed to construct 'ImageData': The input data length is zero or not a multiple of 4.", 'InvalidStateError');
+        if (!w || data.length % (4 * w)) throw domError("Failed to construct 'ImageData': The input data length is not a multiple of (4 * width).", 'IndexSizeError');
+        h = c === undefined ? data.length / 4 / w : c >>> 0;
+        if (data.length !== w * h * 4) throw domError("Failed to construct 'ImageData': The input data length is not equal to (4 * width * height).", 'IndexSizeError');
+        settings = d;
+      } else {
+        w = a >>> 0; h = b >>> 0; settings = c;
+        if (!w || !h) throw domError(`Failed to construct 'ImageData': The source ${!w ? 'width' : 'height'} is zero or not a number.`, 'IndexSizeError');
+        data = new Uint8ClampedArray(w * h * 4);
+      }
+      const o = Object.create(new.target ? new.target.prototype : ImageData.prototype);
+      const colorSpace = colorSpaceOf(settings, 'srgb', 'ImageDataSettings');
+      return holdImageData(o, data, w, h, colorSpace, (settings && settings.pixelFormat) || 'rgba-unorm8');
+    }
+    get width() { return this[S].width; }
+    get height() { return this[S].height; }
+    get data() { return this[S].data; }
+    get colorSpace() { return this[S].colorSpace; }
+    get pixelFormat() { return this[S].pixelFormat; }
+  }
+  tag(ImageData, 'ImageData');
+
+  // ------------------------------------------------------------- surfaces
+  // A surface: the script-side state of the bitmap the native side holds for
+  // `owner` (a canvas element or OffscreenCanvas): { width, height, owner,
+  // ctx }. Pixels are named by the owner object and never come here.
+  // `el`: the owner is a <canvas> element (shown on the page), decided
+  // once instead of an instanceof check per drawing operation.
+  function newSurface(w, h, owner) { N.canvasAttach(owner, w, h); return { width: w, height: h, owner, el: false, ctx: null, generation: 0 }; }
+  const surfaces = new WeakMap();
+  function surfaceOf(canvas) {
+    let s = surfaces.get(canvas);
+    const generation = N.canvasSync(canvas);
+    // (A 2D bitmap of another size is another generation.)
+    if (s && s.mode === '2d' && s.generation === generation) return s;
+    const w = canvas.width >>> 0, h = canvas.height >>> 0;
+    if (!s) { s = { width: w, height: h, owner: canvas, el: true, ctx: null, generation, unshown: false }; surfaces.set(canvas, s); }
+    else if (s.width !== w || s.height !== h || s.generation !== generation) resized(s, w, h, generation);
+    return s;
+  }
+  // Resizing a canvas clears it and resets the context.
+  function resized(s, w, h, generation) {
+    s.width = w; s.height = h; s.generation = generation;
+    if (s.mode === 'webgl') N.resizeWebGLSurface(s, w, h);
+    else if (s.ctx && s.mode === '2d') resetState(s.ctx);
+    markDirty(s);
+  }
+  // The DOM calls this when a dimension attribute of a canvas that is not
+  // WebGL's has been set, with the size and generation of its new bitmap.
+  N.registerProto('__canvas_resized', function changed(canvas, w, h, generation) {
+    const s = surfaces.get(canvas);
+    if (s) resized(s, w, h, generation);
+  });
+  // A new bitmap of the surface's size, outside of a resize.
+  function clearSurface(s) {
+    N.canvasResize(s.owner, s.width, s.height);
+    if (s.el) s.generation = N.canvasSync(s.owner);
+  }
+  const pendingFlush = new Set();
+  let flushQueued = false;
+  function markDirty(s) {
+    if (!s.el || (s.pending && flushQueued)) return;
+    s.pending = true;
+    pendingFlush.add(s);
+    if (!flushQueued) { flushQueued = true; queueMicrotask(flushCanvases); }
+  }
+  // A canvas whose document is gone (its frame was removed or navigated
+  // away) is no longer a node of any live document: it is not connected,
+  // and presenting it is skipped instead of throwing from a microtask.
+  // A skipped surface is only flagged: nothing is copied for a canvas that
+  // may never be inserted, and nothing here keeps it alive.
+  function ownerConnected(owner) {
+    try { return owner.isConnected; } catch (e) { return false; }
+  }
+  // The picture of an animation drawn by the GPU process comes after its
+  // frame. The next frame takes it; this is for the last one, and for one that
+  // is here long before the next.
+  function collect(s) {
+    s.collecting = false;
+    if (!s.lost && ownerConnected(s.owner) && N.canvasCollect(s.owner)) { s.collecting = true; setTimeout(collect, 4, s); }
+  }
+  function flushCanvases() {
+    flushQueued = false;
+    for (const s of pendingFlush) {
+      s.pending = false;
+      // (False: connected, but to a document that is not shown.)
+      const shown = ownerConnected(s.owner) && N.canvasPresent(s.owner);
+      s.unshown = shown === false;
+      if (shown === true && !s.collecting) { s.collecting = true; setTimeout(collect, 8, s); }
+      // (A buffer that was not shown is not discarded.)
+      if (!s.unshown && s.mode === 'webgl') N.webglSurfacePresented(s);
+    }
+    pendingFlush.clear();
+  }
+
+  // Internal shared surface hooks: WebGL presents actual pixels through
+  // the same canvas pipeline, including drawImage and PNG/JPEG encoding.
+  define('canvasMarkDirty', markDirty);
+  define('canvasRefresh', (canvas) => { surfaceOf(canvas); });
+  // The DOM calls this for each <canvas> it inserts into the document.
+  // `moved`: it is shown as another node than it was. (What a WebGL buffer
+  // held may be discarded since.)
+  N.registerProto('__canvas_inserted', function inserted(canvas, moved) {
+    const s = surfaces.get(canvas);
+    if (s && (s.unshown || (moved && s.mode !== 'webgl'))) markDirty(s);
+  });
+
+  // ------------------------------------------------ CanvasRenderingContext2D
+  const DEFAULT_STATE = () => ({ fillStyle: '#000000', fill: [0, 0, 0, 1], strokeStyle: '#000000', stroke: [0, 0, 0, 1], globalAlpha: 1, globalCompositeOperation: 'source-over', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', miterLimit: 10, lineDash: [], lineDashOffset: 0, font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', direction: 'inherit', letterSpacing: '0px', wordSpacing: '0px', fontKerning: 'auto', fontStretch: 'normal', fontVariantCaps: 'normal', textRendering: 'auto', shadowBlur: 0, shadowColor: 'rgba(0, 0, 0, 0)', shadow: [0, 0, 0, 0], shadowOffsetX: 0, shadowOffsetY: 0, filter: 'none', imageSmoothingEnabled: true, imageSmoothingQuality: 'low', lang: 'inherit', m: [1, 0, 0, 1, 0, 0], clip: null });
+  function resetState(ctx) { ctx[S].state = DEFAULT_STATE(); ctx[S].stack = []; ctx[S].path = N.canvasPath(); }
+  const surf = (ctx) => { const c = ctx[S]; return c.el ? surfaceOf(c.canvas) : c.surface; };
+  // The last arguments of a drawing native: opacity, operator (null: the
+  // usual one), clip and this. (A plain drawing state makes no object.)
+  const operatorOf = (st) => (st.globalCompositeOperation === 'source-over' ? null : st.globalCompositeOperation);
+  function shadowOf(st) {
+    const c = st.shadow;
+    return c[3] > 0 && (st.shadowBlur > 0 || st.shadowOffsetX !== 0 || st.shadowOffsetY !== 0) ? [c[0], c[1], c[2], c[3], st.shadowBlur, st.shadowOffsetX, st.shadowOffsetY] : null;
+  }
+  // The operations of the current path (device space) or of a Path2D
+  // mapped to it, as numbers.
+  const numbersOf = (ctx, path) => (path ? N.canvasPathNumbers(path[S], ctx[S].state.m) : N.canvasPathNumbers(ctx[S].path));
+  // The path of the rectangle operations: used and forgotten in each.
+  const rectPath = N.canvasPath();
+  function strokeSpec(st) {
+    return { width: st.lineWidth, cap: st.lineCap, join: st.lineJoin, miter: st.miterLimit, dashes: st.lineDash.length ? st.lineDash : null, dashOffset: st.lineDashOffset };
+  }
+  function transformBy(ctx, a, b, c, d, e, f) {
+    a = +a; b = +b; c = +c; d = +d; e = +e; f = +f;
+    if (!ok6(a, b, c, d, e, f)) return;
+    const st = ctx[S].state, m = st.m;
+    st.m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]];
+  }
+  // Draw a path; `m` maps one in user space (Path2D).
+  function fillWith(ctx, sf, path, m, evenOdd) {
+    const st = ctx[S].state;
+    N.canvasFill(sf.owner, path, m, evenOdd, paintOf(st.fillStyle, st.fill), st.m, st.globalAlpha, operatorOf(st), st.clip, shadowOf(st));
+    markDirty(sf);
+  }
+  function strokeWith(ctx, sf, path, m) {
+    const st = ctx[S].state;
+    N.canvasStroke(sf.owner, path, m, strokeSpec(st), paintOf(st.strokeStyle, st.stroke), st.m, st.globalAlpha, operatorOf(st), st.clip, shadowOf(st));
+    markDirty(sf);
+  }
+  class CanvasRenderingContext2D {
+    constructor() { ILLEGAL(); }
+    get canvas() { return this[S].canvas; }
+    getContextAttributes() { return Object.assign({}, this[S].attrs); }
+    // (The arrays in a state are replaced, never written to: both share them.)
+    save() { const o = this[S]; o.stack.push(N.canvasCopyState(o.state)); }
+    restore() {
+      const s = this[S].stack.pop();
+      if (!s) return;
+      const old = this[S].state.clip;
+      this[S].state = s;
+      releaseClip(this, old);
+    }
+    reset() { const sf = surf(this); clearSurface(sf); resetState(this); markDirty(sf); }
+    isContextLost() { return false; }
+    // (scale, rotate and translate transform directly, not through the
+    // public operation and its checks.)
+    scale(x, y) { transformBy(this, x, 0, 0, y, 0, 0); }
+    rotate(a) { a = +a; const c = Math.cos(a), s = Math.sin(a); transformBy(this, c, s, -s, c, 0, 0); }
+    translate(x, y) { transformBy(this, 1, 0, 0, 1, x, y); }
+    transform(a, b, c, d, e, f) { transformBy(this, a, b, c, d, e, f); }
+    getTransform() { const m = this[S].state.m; return new g.DOMMatrix([m[0], m[1], m[2], m[3], m[4], m[5]]); }
+    setTransform(a, b, c, d, e, f) {
+      if (typeof a === 'object' || a === undefined) {
+        const mm = g.DOMMatrix.fromMatrix(a || {});
+        const v = [mm.a, mm.b, mm.c, mm.d, mm.e, mm.f];
+        // (A non-finite entry leaves the transform as it was.)
+        if (v.every(Number.isFinite)) this[S].state.m = v;
+        return;
+      }
+      a = +a; b = +b; c = +c; d = +d; e = +e; f = +f;
+      if (!ok6(a, b, c, d, e, f)) return;
+      this[S].state.m = [a, b, c, d, e, f];
+    }
+    resetTransform() { this[S].state.m = [1, 0, 0, 1, 0, 0]; }
+    beginPath() { N.canvasPathClear(this[S].path); }
+    fill(a, b) {
+      const sf = surf(this);
+      if (a instanceof Path2D) fillWith(this, sf, a[S], this[S].state.m, b === 'evenodd');
+      else fillWith(this, sf, this[S].path, null, a === 'evenodd');
+    }
+    stroke(path) {
+      const sf = surf(this);
+      if (path instanceof Path2D) strokeWith(this, sf, path[S], this[S].state.m);
+      else strokeWith(this, sf, this[S].path, null);
+    }
+    clip(a, b) {
+      const [path, rule] = a instanceof Path2D ? [a, b] : [null, a];
+      const sf = surf(this);
+      const old = this[S].state.clip;
+      this[S].state.clip = N.canvasClip(sf.owner, path ? path[S] : this[S].path, path ? this[S].state.m : null, rule === 'evenodd', old);
+      releaseClip(this, old);
+    }
+    isPointInPath(a, b, c, d) {
+      const [path, x, y, rule] = a instanceof Path2D ? [a, b, c, d] : [null, a, b, c];
+      return pointInPolys(flattenOps(numbersOf(this, path)), +x, +y, rule === 'evenodd');
+    }
+    isPointInStroke(a, b, c) {
+      const [path, x, y] = a instanceof Path2D ? [a, b, c] : [null, a, b];
+      const st = this[S].state;
+      const scale = Math.sqrt(Math.abs(st.m[0] * st.m[3] - st.m[1] * st.m[2])) || 1;
+      return nearPolyline(flattenOps(numbersOf(this, path)), +x, +y, (st.lineWidth * scale) / 2);
+    }
+    fillRect(x, y, w, h) {
+      x = +x; y = +y; w = +w; h = +h;
+      if (!N.canvasOnlyRect(rectPath, this[S].state.m, x, y, w, h)) return;
+      fillWith(this, surf(this), rectPath, null, false);
+    }
+    strokeRect(x, y, w, h) {
+      x = +x; y = +y; w = +w; h = +h;
+      if (!N.canvasOnlyRect(rectPath, this[S].state.m, x, y, w, h)) return;
+      strokeWith(this, surf(this), rectPath, null);
+    }
+    clearRect(x, y, w, h) {
+      x = +x; y = +y; w = +w; h = +h;
+      if (!N.canvasOnlyRect(rectPath, this[S].state.m, x, y, w, h)) return;
+      const sf = surf(this);
+      N.canvasClear(sf.owner, rectPath, this[S].state.clip);
+      markDirty(sf);
+    }
+    createImageData(a, b, settings) {
+      if (a instanceof ImageData) return new ImageData(a.width, a.height, { colorSpace: a.colorSpace });
+      // ([EnforceRange] long sw, sh; an ImageData otherwise.)
+      if (b === undefined) throw new TypeError("Failed to execute 'createImageData': parameter 1 is not of type 'ImageData'.");
+      if (!Number.isFinite(+a) || !Number.isFinite(+b)) throw new TypeError("Failed to execute 'createImageData': Value is not of type 'long'.");
+      return new ImageData(Math.abs(a >> 0), Math.abs(b >> 0), { colorSpace: colorSpaceOf(settings, surfaceSpace(surf(this)), 'ImageDataSettings') });
+    }
+    getImageData(sx, sy, sw, sh, settings) {
+      if (!ok4(+sx, +sy, +sw, +sh)) throw new TypeError("Failed to execute 'getImageData': Value is not of type 'long'.");
+      sx = sx | 0; sy = sy | 0; sw = sw | 0; sh = sh | 0;
+      if (!sw || !sh) throw domError(`Failed to execute 'getImageData' on 'CanvasRenderingContext2D': The source ${!sw ? 'width' : 'height'} is 0.`, 'IndexSizeError');
+      checkReadable(surf(this), 'getImageData');
+      if (sw < 0) { sx += sw; sw = -sw; }
+      if (sh < 0) { sy += sh; sh = -sh; }
+      const sf = surf(this), space = colorSpaceOf(settings, surfaceSpace(sf), 'ImageDataSettings');
+      const data = N.canvasGetImageData(sf.owner, sx, sy, sw, sh, space);
+      if (data === false) throw tainted('getImageData');
+      return imageDataOf(new Uint8ClampedArray(data), sw, sh, space);
+    }
+    putImageData(img, dx, dy, dirtyX = 0, dirtyY = 0, dirtyW = img.width, dirtyH = img.height) {
+      if (!(img instanceof ImageData)) throw new TypeError("Failed to execute 'putImageData' on 'CanvasRenderingContext2D': parameter 1 is not of type 'ImageData'.");
+      if (dirtyW < 0) { dirtyX += dirtyW; dirtyW = -dirtyW; }
+      if (dirtyH < 0) { dirtyY += dirtyH; dirtyH = -dirtyH; }
+      const sf = surf(this);
+      N.canvasPutImageData(sf.owner, convertPixels(img.data, img.colorSpace, surfaceSpace(sf)), img.width, img.height, dx | 0, dy | 0, dirtyX | 0, dirtyY | 0, dirtyW | 0, dirtyH | 0);
+      markDirty(sf);
+    }
+    drawImage(image, ...a) {
+      for (let i = 0; i < a.length; i++) a[i] = +a[i];
+      const src = sourceInfo(image);
+      if (!src) return;
+      // SVG source rectangles use the intrinsic viewport. A raster with
+      // a density descriptor uses pixel coordinates for an explicit crop
+      // and the density-corrected size for the default destination.
+      const size = src.naturalWidth === undefined || isA(image, HTMLVideoElement) ? null : { width: src.naturalWidth, height: src.naturalHeight, vector: src.vector };
+      const width = size?.vector ? size.width : src.width;
+      const height = size?.vector ? size.height : src.height;
+      let sx = 0, sy = 0, sw = width, sh = height, dx, dy, dw, dh;
+      if (a.length === 2) { [dx, dy] = a; dw = size ? size.width : sw; dh = size ? size.height : sh; }
+      else if (a.length === 4) { [dx, dy, dw, dh] = a; }
+      else if (a.length === 8) { [sx, sy, sw, sh, dx, dy, dw, dh] = a; }
+      else throw new TypeError(`Failed to execute 'drawImage' on 'CanvasRenderingContext2D': Valid arities are: [3, 5, 9], but ${a.length + 1} arguments provided.`);
+      if (sw < 0) { sx += sw; sw = -sw; }
+      if (sh < 0) { sy += sh; sh = -sh; }
+      if (dw < 0) { dx += dw; dw = -dw; }
+      if (dh < 0) { dy += dh; dh = -dh; }
+      if (!sw || !sh || !dw || !dh || !ok(sx, sy, sw, sh, dx, dy, dw, dh)) return;
+      // The source rectangle is clipped to the image, and the destination
+      // rectangle with it in proportion.
+      const fx = dw / sw, fy = dh / sh;
+      if (sx < 0) { dx -= sx * fx; dw += sx * fx; sw += sx; sx = 0; }
+      if (sy < 0) { dy -= sy * fy; dh += sy * fy; sh += sy; sy = 0; }
+      if (sx + sw > width) { const over = sx + sw - width; sw -= over; dw -= over * fx; }
+      if (sy + sh > height) { const over = sy + sh - height; sh -= over; dh -= over * fy; }
+      if (!(sw > 0 && sh > 0 && dw > 0 && dh > 0)) return;
+      if (size?.vector) {
+        const rx = src.width / width, ry = src.height / height;
+        sx *= rx; sw *= rx; sy *= ry; sh *= ry;
+      }
+      const st = this[S].state, sf = surf(this);
+      N.canvasDrawImage(sf.owner, image, [sx, sy, sw, sh], [dx, dy, dw, dh], st.m, st.imageSmoothingEnabled, st.globalAlpha, operatorOf(st), st.clip, shadowOf(st));
+      markDirty(sf);
+    }
+    createLinearGradient(x0, y0, x1, y1) { x0 = +x0; y0 = +y0; x1 = +x1; y1 = +y1; if (!ok4(x0, y0, x1, y1)) throw new TypeError("Failed to execute 'createLinearGradient': The provided double value is non-finite."); const gr = Object.create(CanvasGradient.prototype); hidden(gr, S, { type: 'linear', x0: +x0, y0: +y0, x1: +x1, y1: +y1, stops: [], noContext: !this[S].el }); return gr; }
+    createRadialGradient(x0, y0, r0, x1, y1, r1) { if (!ok6(+x0, +y0, +r0, +x1, +y1, +r1)) throw new TypeError("Failed to execute 'createRadialGradient': The provided double value is non-finite."); if (r0 < 0 || r1 < 0) throw domError(`The ${r0 < 0 ? 'r0' : 'r1'} provided is less than 0.`, 'IndexSizeError'); const gr = Object.create(CanvasGradient.prototype); hidden(gr, S, { type: 'radial', x0: +x0, y0: +y0, r0: +r0, x1: +x1, y1: +y1, r1: +r1, stops: [], noContext: !this[S].el }); return gr; }
+    createConicGradient(angle, x, y) { if (!(fin(+angle) && fin(+x) && fin(+y))) throw new TypeError("Failed to execute 'createConicGradient': The provided double value is non-finite."); const gr = Object.create(CanvasGradient.prototype); hidden(gr, S, { type: 'conic', angle: +angle, x0: +x, y0: +y, stops: [], noContext: !this[S].el }); return gr; }
+    createPattern(image, repetition) {
+      // A canvas with no pixels cannot be a pattern source.
+      if ((isA(image, HTMLCanvasElement) || image instanceof OffscreenCanvas) && (!image.width || !image.height)) throw domError("Failed to execute 'createPattern': The image argument is a canvas element with a width or height of 0.", 'InvalidStateError');
+      if (!sourceInfo(image)) return null;
+      repetition = repetition === null || repetition === '' ? 'repeat' : String(repetition);
+      if (!['repeat', 'repeat-x', 'repeat-y', 'no-repeat'].includes(repetition)) throw new SyntaxError(`Failed to execute 'createPattern': The provided type ('${repetition}') is not one of 'repeat', 'no-repeat', 'repeat-x', or 'repeat-y'.`);
+      const p = Object.create(CanvasPattern.prototype);
+      // (The pixels and their origin are taken now, after the conversions.)
+      const src = N.canvasPatternNew(p, image, surf(this).owner);
+      if (!src) return null;
+      const vectorScale = src.vector ? [src.naturalWidth / src.width, src.naturalHeight / src.height] : null;
+      hidden(p, S, { repetition, matrix: null, vectorScale });
+      return p;
+    }
+    fillText(text, x, y, maxWidth) { drawText(this, text, x, y, maxWidth, false); }
+    strokeText(text, x, y, maxWidth) { drawText(this, text, x, y, maxWidth, true); }
+    measureText(text) {
+      text = String(text);
+      const st = this[S].state;
+      const sp = spacingPx(st);
+      resolveDirection(this);
+      const r = N.canvasMeasureText(text, st.font, sp[0], sp[1], st.fontKerning === 'none' ? 1 : 0);
+      const tm = create(TextMetrics.prototype);
+      const width = r[0], asc = r[3], desc = r[4];
+      const align = alignOffset(st, width);
+      const base = baselineOffset(st.textBaseline, asc, desc);
+      // The em square split in the font's ascent : descent proportion.
+      const em = r[7] || (asc + desc);
+      const emAscent = asc + desc > 0 ? em * asc / (asc + desc) : em;
+      hidden(tm, S, { width, actualBoundingBoxLeft: align - r[5], actualBoundingBoxRight: r[6] - align, fontBoundingBoxAscent: asc - base, fontBoundingBoxDescent: desc + base, actualBoundingBoxAscent: r[1] - base, actualBoundingBoxDescent: r[2] + base, emHeightAscent: emAscent - base, emHeightDescent: em - emAscent + base, hangingBaseline: asc * 0.8 - base, alphabeticBaseline: -base, ideographicBaseline: -desc - base });
+      return tm;
+    }
+    setLineDash(segments) { const s = Array.from(segments).map(Number); if (s.some((v) => !(v >= 0) || !isFinite(v))) return; this[S].state.lineDash = s.length % 2 ? s.concat(s) : s; }
+    getLineDash() { return this[S].state.lineDash.slice(); }
+    drawFocusIfNeeded() {}
+    scrollPathIntoView() {}
+  }
+  tag(CanvasRenderingContext2D, 'CanvasRenderingContext2D');
+  for (const k of Object.keys(CTX_PATH_METHODS)) hidden(CanvasRenderingContext2D.prototype, k, CTX_PATH_METHODS[k]);
+  // Free a clip mask once neither the state nor the save stack uses it.
+  function releaseClip(ctx, id) {
+    if (id === null || ctx[S].state.clip === id || ctx[S].stack.some((s) => s.clip === id)) return;
+    N.canvasFreeClip(surf(ctx).owner, id);
+  }
+  // Horizontal offset of the text start from x for textAlign.
+  function alignOffset(st, width) {
+    const rtl = st.direction === 'rtl' || (st.direction === 'inherit' && st.inheritedRtl === true);
+    switch (st.textAlign) {
+      case 'center': return width / 2;
+      case 'right': return width;
+      case 'end': return rtl ? 0 : width;
+      case 'start': return rtl ? width : 0;
+      default: return 0;
+    }
+  }
+  // Distance from the requested baseline to the alphabetic one (added to y).
+  function baselineOffset(baseline, ascent, descent) {
+    switch (baseline) {
+      case 'top': return ascent;
+      case 'hanging': return ascent * 0.8;
+      case 'middle': return (ascent - descent) / 2;
+      case 'ideographic': case 'bottom': return -descent;
+      default: return 0;
+    }
+  }
+  // letterSpacing / wordSpacing: a CSS <length> serialized in lower case;
+  // in px, font-relative units against the current font size.
+  const SPACING = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(px|em|rem|ex|rex|ch|rch|ic|ric|cap|rcap|lh|rlh|cm|mm|q|in|pt|pc|vw|vh|vi|vb|vmin|vmax)\s*$/i;
+  function parseSpacing(v) {
+    const m = SPACING.exec(String(v));
+    if (!m || !Number.isFinite(+m[1])) return null;
+    return String(+m[1]) + m[2].toLowerCase();
+  }
+  // ctx.filter: a CSS <filter-value-list> ('none' or functions and url()
+  // references). Validated and stored in canonical spacing; an invalid
+  // value is ignored. The list is not applied to drawing yet.
+  const F_NUM = '[+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?';
+  const F_LEN = '(?:[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?(?:px|em|rem|ex|rex|ch|rch|ic|ric|cap|rcap|lh|rlh|cm|mm|q|in|pt|pc|vw|vh|vi|vb|vmin|vmax)|0)';
+  const F_ARGS = {
+    blur: new RegExp('^(?:[+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?(?:px|em|rem|ex|rex|ch|rch|ic|ric|cap|rcap|lh|rlh|cm|mm|q|in|pt|pc|vw|vh|vi|vb|vmin|vmax)|[+]?0(?:\\.0*)?)?$', 'i'),
+    amount: new RegExp('^(?:' + F_NUM + '%?)?$', 'i'),
+    hue: /^(?:[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(?:deg|grad|rad|turn)|[+-]?0(?:\.0*)?)?$/i,
+  };
+  const F_AMOUNT = new Set(['brightness', 'contrast', 'grayscale', 'invert', 'opacity', 'saturate', 'sepia']);
+  const F_TOKEN = /\s*(?:([a-zA-Z-]+)\(((?:[^()]|\([^()]*\))*)\)|(\S+))\s*/y;
+  function parseFilter(text) {
+    const src = String(text).trim();
+    if (src.toLowerCase() === 'none') return 'none';
+    if (src === '') return null;
+    const parts = [];
+    F_TOKEN.lastIndex = 0;
+    let pos = 0;
+    while (pos < src.length) {
+      F_TOKEN.lastIndex = pos;
+      const m = F_TOKEN.exec(src);
+      if (!m || m[3] !== undefined) return null;
+      pos = F_TOKEN.lastIndex;
+      const name = m[1].toLowerCase(), args = m[2].trim().replace(/\s+/g, ' ');
+      if (name === 'blur') { if (!F_ARGS.blur.test(args)) return null; }
+      else if (F_AMOUNT.has(name)) { if (!F_ARGS.amount.test(args)) return null; }
+      else if (name === 'hue-rotate') { if (!F_ARGS.hue.test(args)) return null; }
+      else if (name === 'drop-shadow') {
+        const toks = args.replace(/\([^()]*\)/g, (x) => x.replace(/ /g, '')).split(' ').filter(Boolean);
+        const lens = toks.filter((t) => new RegExp('^' + F_LEN + '$', 'i').test(t));
+        const rest = toks.filter((t) => !new RegExp('^' + F_LEN + '$', 'i').test(t));
+        if (lens.length < 2 || lens.length > 3 || rest.length > 1 || toks.indexOf(lens[0]) > 2) return null;
+        if (rest.length && !(g.CSS && g.CSS.supports && g.CSS.supports('color', rest[0]))) return null;
+      }
+      else if (name === 'url') { if (!/^(?:"[^"]*"|'[^']*'|[^"'\s]*)$/.test(args)) return null; }
+      else return null;
+      parts.push(name + '(' + args + ')');
+    }
+    return parts.join(' ');
+  }
+  const NO_SPACING = [0, 0];
+  const FONT_PX = /(\d*\.?\d+(?:e[+-]?\d+)?)px/;
+  function spacingPx(st) {
+    if (st.letterSpacing === '0px' && st.wordSpacing === '0px') return NO_SPACING;
+    const size = parseFloat(FONT_PX.exec(st.font)?.[1] || '10');
+    const px = (v) => {
+      const m = SPACING.exec(v);
+      if (!m) return 0;
+      const n = +m[1];
+      switch (m[2].toLowerCase()) {
+        case 'px': return n;
+        case 'em': case 'lh': case 'ic': return n * size;
+        case 'rem': case 'rlh': case 'ric': return n * 10;
+        case 'ex': case 'ch': case 'cap': return n * size / 2;
+        case 'rex': case 'rch': case 'rcap': return n * 5;
+        case 'cm': return n * 96 / 2.54;
+        case 'mm': return n * 96 / 25.4;
+        case 'q': return n * 96 / 101.6;
+        case 'in': return n * 96;
+        case 'pt': return n * 96 / 72;
+        case 'pc': return n * 16;
+        default: return 0;
+      }
+    };
+    return [px(st.letterSpacing), px(st.wordSpacing)];
+  }
+  // direction "inherit": the canvas element's directionality (from the
+  // nearest dir attribute; a cheap walk, unlike a style computation per
+  // text call).
+  function resolveDirection(ctx) {
+    const st = ctx[S].state;
+    st.inheritedRtl = false;
+    if (st.direction !== 'inherit' || !ctx[S].el) return;
+    st.inheritedRtl = N.canvasInheritedRtl(ctx[S].canvas);
+  }
+  // (Built once: a literal in the function makes a new RegExp per call.)
+  const TEXT_SPACE = /[\t\n\f\r]/, TEXT_SPACE_ALL = /[\t\n\f\r]/g;
+  function drawText(ctx, text, x, y, maxWidth, stroke) {
+    text = String(text);
+    if (TEXT_SPACE.test(text)) text = text.replace(TEXT_SPACE_ALL, ' ');
+    x = +x; y = +y;
+    if (!fin(x) || !fin(y)) return;
+    // A maxWidth of zero, a negative one or NaN draws nothing.
+    if (maxWidth !== undefined && !((maxWidth = +maxWidth) > 0)) return;
+    const st = ctx[S].state, sf = surf(ctx);
+    resolveDirection(ctx);
+    const sp = spacingPx(st);
+    const r = N.canvasMeasureText(text, st.font, sp[0], sp[1], st.fontKerning === 'none' ? 1 : 0);
+    const width = r[0];
+    let m = st.m;
+    if (maxWidth !== undefined && width > maxWidth) {
+      // Condense horizontally to fit.
+      const f = maxWidth / width;
+      m = [m[0] * f, m[1] * f, m[2], m[3], m[4] + (1 - f) * (m[0] * x), m[5] + (1 - f) * (m[1] * x)];
+    }
+    const tx = x - alignOffset(st, width), ty = y + baselineOffset(st.textBaseline, r[3], r[4]);
+    const paint = stroke ? paintOf(st.strokeStyle, st.stroke) : paintOf(st.fillStyle, st.fill);
+    N.canvasFillText(sf.owner, text, tx, ty, st.font, paint, m, stroke ? st.lineWidth : 0, sp[0], sp[1], st.fontKerning === 'none' ? 1 : 0, st.globalAlpha, operatorOf(st), st.clip, shadowOf(st));
+    markDirty(sf);
+  }
+  // Serialized fonts by source text; false: the size is relative.
+  const fontCache = new Map();
+  const STYLE_PROPS = ['globalAlpha', 'globalCompositeOperation', 'lineWidth', 'lineCap', 'lineJoin', 'miterLimit', 'lineDashOffset', 'font', 'textAlign', 'textBaseline', 'direction', 'letterSpacing', 'wordSpacing', 'fontKerning', 'fontStretch', 'fontVariantCaps', 'textRendering', 'shadowBlur', 'shadowColor', 'shadowOffsetX', 'shadowOffsetY', 'filter', 'imageSmoothingEnabled', 'imageSmoothingQuality', 'lang'];
+  const ENUMS = { lineCap: ['butt', 'round', 'square'], lineJoin: ['round', 'bevel', 'miter'], textAlign: ['start', 'end', 'left', 'right', 'center'], textBaseline: ['top', 'hanging', 'middle', 'alphabetic', 'ideographic', 'bottom'], direction: ['ltr', 'rtl', 'inherit'], globalCompositeOperation: ['clear', 'source-over', 'source-in', 'source-out', 'source-atop', 'destination-over', 'destination-in', 'destination-out', 'destination-atop', 'lighter', 'copy', 'xor', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'], imageSmoothingQuality: ['low', 'medium', 'high'], fontKerning: ['auto', 'normal', 'none'], fontStretch: ['ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'], fontVariantCaps: ['normal', 'small-caps', 'all-small-caps', 'petite-caps', 'all-petite-caps', 'unicase', 'titling-caps'], textRendering: ['auto', 'optimizeSpeed', 'optimizeLegibility', 'geometricPrecision'] };
+  for (const k of STYLE_PROPS) {
+    defineProperty(CanvasRenderingContext2D.prototype, k, {
+      get() { return this[S].state[k]; },
+      set(v) {
+        const st = this[S].state;
+        if (ENUMS[k]) { if (ENUMS[k].includes(String(v))) st[k] = String(v); return; }
+        if (k === 'globalAlpha') { v = +v; if (v >= 0 && v <= 1) st[k] = v; return; }
+        if (k === 'lineWidth' || k === 'miterLimit') { v = +v; if (v > 0 && isFinite(v)) st[k] = v; return; }
+        if (k === 'shadowBlur') { v = +v; if (v >= 0 && isFinite(v)) st[k] = v; return; }
+        if (k === 'lineDashOffset' || k === 'shadowOffsetX' || k === 'shadowOffsetY') { v = +v; if (isFinite(v)) st[k] = v; return; }
+        if (k === 'imageSmoothingEnabled') { st[k] = !!v; return; }
+        if (k === 'shadowColor') { const e = contextColor(this, v); if (e) { st[k] = e[0]; st.shadow = e[1]; } return; }
+        if (k === 'filter') { const f = parseFilter(v); if (f !== null) st[k] = f; return; }
+        if (k === 'letterSpacing' || k === 'wordSpacing') { const p = parseSpacing(v); if (p !== null) st[k] = p; return; }
+        if (k === 'font') {
+          // Stored as the serialized computed font: relative sizes resolve
+          // against the canvas element's font size, else 10px.
+          // (Fonts without relative sizes are cached: no style lookup.)
+          const text = String(v);
+          let ser = fontCache.get(text);
+          if (ser === undefined) {
+            const a = N.canvasSerializeFont(text, 10);
+            ser = a !== null && a === N.canvasSerializeFont(text, 20) ? a : false;
+            if (fontCache.size >= 256) fontCache.clear();
+            fontCache.set(text, ser);
+          }
+          if (ser === false) {
+            let base; // (the default size)
+            const c = this[S].canvas;
+            if (this[S].el && c.isConnected && g.getComputedStyle) { try { const fs = parseFloat(g.getComputedStyle(c).fontSize); if (fs > 0) base = fs; } catch (e) {} }
+            ser = N.canvasSerializeFont(text, base);
+          }
+          if (ser !== null) st[k] = ser;
+          return;
+        }
+        st[k] = String(v);
+      },
+      configurable: true, enumerable: true,
+    });
+  }
+  for (const [k, slot] of [['fillStyle', 'fill'], ['strokeStyle', 'stroke']]) {
+    defineProperty(CanvasRenderingContext2D.prototype, k, {
+      get() { return this[S].state[k]; },
+      set(v) {
+        const c = this[S], st = c.state;
+        // Fast path: a cached color string in an sRGB canvas (no
+        // `currentcolor`, which depends on the element's style).
+        if (typeof v === 'string') {
+          if ((v.length < 12 || !isCurrentColor(v)) && !(c.surface && c.surface.colorSpace && c.surface.colorSpace !== 'srgb')) {
+            const e = colorCache.get(c.el ? v : '\u0001' + v);
+            if (e !== undefined) { if (e) { st[k] = e[0]; st[slot] = e[1]; } return; }
+          }
+        } else if (v instanceof CanvasGradient || v instanceof CanvasPattern) {
+          st[k] = v;
+          // An origin-unclean pattern taints the canvas.
+          if (v instanceof CanvasPattern) N.canvasTaint(surf(this).owner, v);
+          return;
+        }
+        const e = contextColor(this, v);
+        if (e) { st[k] = e[0]; st[slot] = e[1]; }
+      },
+      configurable: true, enumerable: true,
+    });
+  }
+  const tainted = (what) => domError(`Failed to execute '${what}': Tainted canvases may not be exported.`, 'SecurityError');
+  function checkReadable(surface, what) {
+    if (surface && !N.canvasOriginClean(surface.owner)) throw tainted(what);
+  }
+  const SOURCE_TYPES = "The provided value is not of type '(CSSImageValue or HTMLCanvasElement or HTMLImageElement or HTMLVideoElement or ImageBitmap or OffscreenCanvas or SVGImageElement or VideoFrame)'.";
+  // What the native side says of a CanvasImageSource it has no pixels of.
+  function sourceError(answer) {
+    if (answer === false) return new TypeError(SOURCE_TYPES);
+    if (answer === 'closed') return domError('The image source is detached.', 'InvalidStateError');
+    return null;
+  }
+  // The sizes of a CanvasImageSource (its pixels stay native), or null when
+  // there is nothing to draw.
+  function sourceInfo(image) {
+    if (isA(image, HTMLCanvasElement) || image instanceof OffscreenCanvas) {
+      const s = isA(image, HTMLCanvasElement) ? surfaceOf(image) : image[S]?.surface;
+      if (s?.lost) throw domError('The WebGL drawing buffer is lost.', 'InvalidStateError');
+    }
+    // (A video has a current frame from HAVE_CURRENT_DATA on.)
+    if (isA(image, HTMLVideoElement)) {
+      if (N.mediaWatched) N.mediaWatched(image);
+      if (image.readyState < 2) return null;
+    }
+    const info = N.canvasSourceInfo(image, true);
+    if (typeof info === 'object') {
+      if (info) return info;
+      if (isA(image, HTMLImageElement) && image.complete && image.naturalWidth === 0 && image.getAttribute('src')) throw domError("Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The HTMLImageElement provided is in the 'broken' state.", 'InvalidStateError');
+      return null;
+    }
+    throw sourceError(info);
+  }
+
+  hooks.checkCapture = (canvas) => checkReadable(surfaceOf(canvas), 'captureStream');
+
+  class TextMetrics { constructor() { ILLEGAL(); } }
+  for (const k of ['width', 'actualBoundingBoxLeft', 'actualBoundingBoxRight', 'fontBoundingBoxAscent', 'fontBoundingBoxDescent', 'actualBoundingBoxAscent', 'actualBoundingBoxDescent', 'emHeightAscent', 'emHeightDescent', 'hangingBaseline', 'alphabeticBaseline', 'ideographicBaseline']) defineProperty(TextMetrics.prototype, k, { get() { return this[S][k]; }, configurable: true, enumerable: true });
+  hidden(TextMetrics.prototype, 'getActualBoundingBox', function () { const r = this[S]; return new g.DOMRectReadOnly(-r.actualBoundingBoxLeft, -r.actualBoundingBoxAscent, r.actualBoundingBoxLeft + r.actualBoundingBoxRight, r.actualBoundingBoxAscent + r.actualBoundingBoxDescent); });
+  hidden(TextMetrics.prototype, 'getSelectionRects', function () { const r = this[S]; return [new g.DOMRectReadOnly(-r.actualBoundingBoxLeft, -r.fontBoundingBoxAscent, r.width, r.fontBoundingBoxAscent + r.fontBoundingBoxDescent)]; });
+  hidden(TextMetrics.prototype, 'getIndexFromOffset', function (offset) { return Math.max(0, Math.round(offset / (this[S].width || 1))); });
+  tag(TextMetrics, 'TextMetrics');
+
+  const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return g.btoa(s); };
+  const mimeOf = (type) => (String(type || '').toLowerCase() === 'image/jpeg' ? 'image/jpeg' : 'image/png');
+  function encode(s, type, quality, what) {
+    const q = quality === undefined ? 0.92 : +quality;
+    const b = s.lost ? null : N.canvasEncode(s.owner, mimeOf(type), q);
+    if (b === false) throw tainted(what);
+    return b ? new Uint8Array(b) : null;
+  }
+
+  // -------------------------------------------------------- HTMLCanvasElement
+  const contexts = new WeakMap();
+  function makeContext(owner, surface, attrs, C) {
+    const ctx = Object.create(C.prototype);
+    const colorSpace = colorSpaceOf(attrs, 'srgb', 'CanvasRenderingContext2DSettings');
+    surface.colorSpace = colorSpace;
+    N.canvasColorSpace(surface.owner, colorSpace);
+    hidden(ctx, S, { canvas: owner, el: isA(owner, HTMLCanvasElement), surface, attrs: { alpha: attrs.alpha !== false, colorSpace, desynchronized: !!attrs.desynchronized, willReadFrequently: !!attrs.willReadFrequently, colorType: 'unorm8' } });
+    resetState(ctx);
+    surface.ctx = ctx;
+    surface.mode = '2d';
+    return ctx;
+  }
+  hooks.getContext = function getContext(type, attrs = {}) {
+    if (arguments.length < 1) throw new TypeError("Failed to execute 'getContext' on 'HTMLCanvasElement': 1 argument required, but only 0 present.");
+    type = String(type);
+    if (type === 'experimental-webgl') type = 'webgl';
+    const rec = contexts.get(this);
+    if (rec) return rec.type === type ? rec.ctx : null;
+    if (type === '2d') {
+      const ctx = makeContext(this, surfaceOf(this), attrs || {}, CanvasRenderingContext2D);
+      contexts.set(this, { type, ctx });
+      return ctx;
+    }
+    if (type === 'bitmaprenderer') {
+      const ctx = Object.create(ImageBitmapRenderingContext.prototype);
+      const surface = surfaceOf(this); hidden(ctx, S, { canvas: this, surface });
+      surface.ctx = ctx; surface.mode = type;
+      contexts.set(this, { type, ctx });
+      return ctx;
+    }
+    if (type === 'webgl' || type === 'webgl2') {
+      const limits = N.webglLimits(), w = this.width >>> 0, h = this.height >>> 0;
+      if (Math.max(w, 1) > limits.maxDimension || Math.max(h, 1) > limits.maxDimension || Math.max(w, 1) * Math.max(h, 1) > limits.maxPixels) {
+        this.dispatchEvent(new g.WebGLContextEvent('webglcontextcreationerror', { cancelable: true, statusMessage: 'Drawing buffer exceeds the software renderer limits' }));
+        return null;
+      }
+      const ctx = N.makeWebGLContext(this, surfaceOf(this), attrs === null ? {} : attrs, type === 'webgl2' ? 2 : 1);
+      if (ctx) contexts.set(this, { type, ctx });
+      return ctx;
+    }
+    return null;
+  };
+  // Setting either reflected dimension clears a WebGL drawing buffer even
+  // when its numeric value is unchanged, while retaining GL object state.
+  // (lazy.js wraps the setters and calls this after the attribute change.)
+  hooks.dimensionSet = (canvas) => {
+    const surface = surfaces.get(canvas);
+    if (surface && surface.mode === 'webgl') {
+      surface.width = canvas.width >>> 0; surface.height = canvas.height >>> 0;
+      N.resizeWebGLSurface(surface, surface.width, surface.height);
+      markDirty(surface);
+    }
+  };
+  hooks.toDataURL = function toDataURL(type, quality) {
+    const s = surfaceOf(this);
+    checkReadable(s, 'toDataURL');
+    const bytes = encode(s, type, quality, 'toDataURL');
+    return bytes ? `data:${mimeOf(type)};base64,${b64(bytes)}` : 'data:,';
+  };
+  hooks.toBlob = function toBlob(cb, type, quality) {
+    if (typeof cb !== 'function') throw new TypeError("Failed to execute 'toBlob' on 'HTMLCanvasElement': The callback provided as parameter 1 is not a function.");
+    checkReadable(surfaceOf(this), 'toBlob');
+    const bytes = encode(surfaceOf(this), type, quality, 'toBlob');
+    const blob = bytes ? new g.Blob([bytes], { type: mimeOf(type) }) : null;
+    setTimeout(() => cb(blob), 0);
+  };
+
+  // ------------------------------------------------------------ OffscreenCanvas
+  const clone = cloneCodec;
+  function requireAttached(canvas) {
+    if (canvas[S].detached) throw domError('The OffscreenCanvas has been transferred.', 'InvalidStateError');
+  }
+  class OffscreenCanvas extends bindings.EventTarget {
+    constructor(w, h) {
+      super();
+      hidden(this, S, { surface: newSurface(w >>> 0, h >>> 0, this), ctx: null, type: null, detached: false });
+      clone.offscreen.add(this);
+    }
+    get width() { return this[S].surface.width; }
+    set width(v) { requireAttached(this); const s = this[S].surface; s.width = v >>> 0; this.#resized(s); }
+    get height() { return this[S].surface.height; }
+    set height(v) { requireAttached(this); const s = this[S].surface; s.height = v >>> 0; this.#resized(s); }
+    #resized(s) {
+      if (['webgl', 'webgl2'].includes(this[S].type)) { N.resizeWebGLSurface(s, s.width, s.height); return; }
+      N.canvasResize(s.owner, s.width, s.height);
+      if (this[S].ctx && this[S].type === '2d') resetState(this[S].ctx);
+    }
+    getContext(type, attrs = {}) {
+      requireAttached(this);
+      type = String(type);
+      if (type === 'experimental-webgl') type = 'webgl';
+      if (this[S].ctx) return this[S].type === type ? this[S].ctx : null;
+      if (type === '2d') { this[S].ctx = makeContext(this, this[S].surface, attrs || {}, OffscreenCanvasRenderingContext2D); this[S].type = type; return this[S].ctx; }
+      if (type === 'bitmaprenderer') { const c = Object.create(ImageBitmapRenderingContext.prototype); hidden(c, S, { canvas: this, surface: this[S].surface }); this[S].surface.ctx = c; this[S].surface.mode = type; this[S].ctx = c; this[S].type = type; return c; }
+      if (type === 'webgl' || type === 'webgl2') { const c = N.makeWebGLContext(this, this[S].surface, attrs === null ? {} : attrs, type === 'webgl2' ? 2 : 1); if (c) { this[S].ctx = c; this[S].type = type; } return c; }
+      return null;
+    }
+    transferToImageBitmap() { requireAttached(this); const bm = newBitmap(); if (N.canvasBitmapFrom(bm, this) === false) throw domError('The ImageBitmap could not be allocated.', 'InvalidStateError'); return bm; }
+    convertToBlob(options = {}) {
+      if (this[S].detached) return Promise.reject(domError('The OffscreenCanvas has been transferred.', 'InvalidStateError'));
+      let bytes;
+      try { bytes = encode(this[S].surface, options.type, options.quality, 'convertToBlob'); } catch (e) { return Promise.reject(e); }
+      return bytes ? Promise.resolve(new g.Blob([bytes], { type: mimeOf(options.type) })) : Promise.reject(domError('The image is empty.', 'IndexSizeError'));
+    }
+  }
+  clone.canvasSize = canvas => [canvas[S].surface.width, canvas[S].surface.height];
+  clone.checkCanvasTransfer = canvas => {
+    if (canvas[S].detached) throw domError('The OffscreenCanvas has already been transferred.', 'DataCloneError');
+    if (canvas[S].type !== null) throw domError('The OffscreenCanvas has a rendering context.', 'InvalidStateError');
+  };
+  clone.detachCanvas = canvas => {
+    const state = canvas[S];
+    N.canvasFree(canvas);
+    state.surface.width = state.surface.height = 0;
+    state.detached = true;
+  };
+  clone.receiveCanvas = size => new OffscreenCanvas(size[0], size[1]);
+  // Serializable ImageData and ImageBitmap (pixels, size, color space,
+  // origin-clean flag).
+  // (No function of the page takes part: the records are made and read
+  // natively, and the object's brand is its slot.)
+  hooks.platform = [{
+      kind: 'ImageData',
+      encode: (v) => N.canvasImageDataClone(v),
+      decode: (r) => imageDataOf(new Uint8ClampedArray(N.canvasRecordBytes(r)), r.w, r.h, r.cs === 'display-p3' ? 'display-p3' : 'srgb'),
+    }, {
+      kind: 'ImageBitmap',
+      encode: (v) => {
+        // (One that is not origin-clean is not serializable.)
+        const r = N.canvasBitmapClone(v);
+        if (r === 'closed') throw domError('An ImageBitmap is detached and could not be cloned.', 'DataCloneError');
+        if (r === 'tainted') throw domError('An ImageBitmap that is not origin-clean could not be cloned.', 'DataCloneError');
+        return r;
+      },
+      decode: (r) => { const bm = newBitmap(); N.canvasBitmapRestore(bm, r); return bm; },
+    }];
+  tag(OffscreenCanvas, 'OffscreenCanvas');
+  N.installHandlers(OffscreenCanvas.prototype, ['contextlost', 'contextrestored']);
+  // WebIDL shape of the 2D context, Path2D and friends: operation lengths
+  // (required argument counts), TypeErrors for missing arguments and
+  // foreign receivers, and accessor names.
+  {
+    const named = N.named;
+    // name: [length, required]
+    const PATH_IDL = { closePath: 0, moveTo: 2, lineTo: 2, quadraticCurveTo: 4, bezierCurveTo: 6, arcTo: 5, rect: 4, roundRect: 4, arc: 5, ellipse: 7 };
+    const CTX_IDL = Object.assign({
+      scale: 2, rotate: 1, translate: 2, transform: 6, setTransform: 0, createLinearGradient: 4, createRadialGradient: 6, createConicGradient: 3,
+      createPattern: 2, clearRect: 4, fillRect: 4, strokeRect: 4, fill: 0, stroke: 0, clip: 0, isPointInPath: 2, isPointInStroke: 2,
+      drawFocusIfNeeded: 1, fillText: 3, strokeText: 3, measureText: 1, drawImage: 3, createImageData: 1, getImageData: 4, putImageData: 3,
+      setLineDash: 1, isContextLost: 0, getTransform: 0, resetTransform: 0, beginPath: 0, save: 0, restore: 0, reset: 0, getLineDash: 0,
+      getContextAttributes: 0,
+    }, PATH_IDL);
+    const idl = (P0, table, iface) => {
+      for (const [name, n] of Object.entries(table)) {
+        const d = getOwnPropertyDescriptor(P0, name);
+        if (!d || typeof d.value !== 'function') continue;
+        // Receivers own the S slot; the checks run natively before the
+        // implementation's frame (no JavaScript wrapper).
+        d.value = N.idl(d.value, S, n, n, name, iface);
+        defineProperty(P0, name, d);
+      }
+    };
+    idl(CanvasRenderingContext2D.prototype, CTX_IDL, 'CanvasRenderingContext2D');
+    idl(Path2D.prototype, Object.assign({ addPath: 1 }, PATH_IDL), 'Path2D');
+    idl(CanvasGradient.prototype, { addColorStop: 2 }, 'CanvasGradient');
+    idl(CanvasPattern.prototype, { setTransform: 0 }, 'CanvasPattern');
+    defineProperty(Path2D, 'length', { value: 0, configurable: true });
+    defineProperty(ImageData, 'length', { value: 2, configurable: true });
+    for (const P0 of [CanvasRenderingContext2D.prototype, TextMetrics.prototype]) {
+      for (const k of Object.getOwnPropertyNames(P0)) {
+        const d = getOwnPropertyDescriptor(P0, k);
+        if (d.get) named(d.get, 'get ' + k);
+        if (d.set) named(d.set, 'set ' + k);
+      }
+    }
+  }
+  class OffscreenCanvasRenderingContext2D { constructor() { ILLEGAL(); } }
+  for (const k of Reflect.ownKeys(CanvasRenderingContext2D.prototype)) {
+    if (k === 'constructor' || k === Symbol.toStringTag || k === 'drawFocusIfNeeded' || k === 'scrollPathIntoView') continue;
+    defineProperty(OffscreenCanvasRenderingContext2D.prototype, k, getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, k));
+  }
+  tag(OffscreenCanvasRenderingContext2D, 'OffscreenCanvasRenderingContext2D');
+
+  // ------------------------------------------------------------ ImageBitmap
+  class ImageBitmap {
+    constructor() { ILLEGAL(); }
+    get width() { return bitmapSize(this)[0]; }
+    get height() { return bitmapSize(this)[1]; }
+    close() { if (!N.canvasBitmapClose(this)) throw new TypeError('Illegal invocation'); }
+  }
+  tag(ImageBitmap, 'ImageBitmap');
+  function bitmapSize(bm) {
+    const size = N.canvasBitmapSize(bm);
+    if (!size) throw new TypeError('Illegal invocation');
+    return size;
+  }
+  // (Its pixels are attached natively.)
+  const newBitmap = () => create(ImageBitmap.prototype);
+  // createImageBitmap(image[, sx, sy, sw, sh][, options]) (HTML §8.10):
+  // argument errors reject at once; the bitmap is cropped (negative sizes
+  // flip the rect), resized, optionally flipped and resolved in a task.
+  const RESIZE_QUALITY = ['pixelated', 'low', 'medium', 'high'];
+  hooks.createImageBitmap = function createImageBitmap(source, ...rest) {
+    let crop = null, options = undefined;
+    if (rest.length >= 4) { crop = rest.slice(0, 4).map((v) => Number(v) | 0); options = rest[4]; }
+    else if (rest.length >= 1) {
+      if (rest.length > 1) return Promise.reject(new TypeError(`Failed to execute 'createImageBitmap': Valid arities are: [1, 2, 5, 6], but ${rest.length + 1} arguments provided.`));
+      options = rest[0];
+    }
+    const opt = options == null ? {} : options;
+    if (typeof opt !== 'object') return Promise.reject(new TypeError("Failed to execute 'createImageBitmap': The provided value is not of type 'ImageBitmapOptions'."));
+    const enumOpt = (k, values, dflt) => { const v = opt[k]; if (v === undefined) return dflt; const s2 = String(v); if (!values.includes(s2)) throw new TypeError(`Failed to read the '${k}' property from 'ImageBitmapOptions': The provided value '${s2}' is not a valid enum value.`); return s2; };
+    let orientation, premultiply, conversion, quality;
+    try {
+      orientation = enumOpt('imageOrientation', ['from-image', 'flipY', 'none'], 'from-image');
+      premultiply = enumOpt('premultiplyAlpha', ['none', 'premultiply', 'default'], 'default');
+      conversion = enumOpt('colorSpaceConversion', ['none', 'default'], 'default');
+      quality = enumOpt('resizeQuality', RESIZE_QUALITY, 'low');
+    } catch (e) { return Promise.reject(e); }
+    const rw = opt.resizeWidth === undefined ? undefined : Number(opt.resizeWidth) >>> 0;
+    const rh = opt.resizeHeight === undefined ? undefined : Number(opt.resizeHeight) >>> 0;
+    if (crop && (crop[2] === 0 || crop[3] === 0)) return Promise.reject(new RangeError(`The crop rect ${crop[2] === 0 ? 'width' : 'height'} is 0.`));
+    if (rw === 0 || rh === 0) return Promise.reject(domError(`The resize ${rw === 0 ? 'width' : 'height'} is 0.`, 'InvalidStateError'));
+    if (N.canvasBitmapSize(source)?.[2]) return Promise.reject(domError('The image source is detached.', 'InvalidStateError'));
+    if (source === null || source === undefined || typeof source !== 'object') return Promise.reject(new TypeError("Failed to execute 'createImageBitmap': The provided value is not of type '(Blob or HTMLCanvasElement or HTMLImageElement or HTMLVideoElement or ImageBitmap or ImageData or OffscreenCanvas or SVGImageElement or VideoFrame)'."));
+    // (Checked here for the crop, natively for the output.)
+    if (crop && Math.abs(crop[2] * crop[3]) * 4 > 0x7fffffff) return Promise.reject(domError('The ImageBitmap could not be allocated.', 'InvalidStateError'));
+    return new Promise((resolve, reject) => {
+      // The pixels and their origin are taken during this call.
+      const take = (from) => {
+        if (isA(from, HTMLCanvasElement)) surfaceOf(from);
+        if (isA(from, HTMLVideoElement) && N.mediaWatched) N.mediaWatched(from);
+        const bm = newBitmap();
+        const answer = isA(from, HTMLVideoElement) && from.readyState < 2 ? null
+          : N.canvasBitmapNew(bm, from, crop || null, rw ?? null, rh ?? null, orientation === 'flipY', quality !== 'pixelated', premultiply === 'premultiply');
+        if (answer === true) setTimeout(() => resolve(bm), 0);
+        else if (answer === 'allocation') reject(domError('The ImageBitmap could not be allocated.', 'InvalidStateError'));
+        else reject(sourceError(answer) || domError('The source image could not be decoded.', 'InvalidStateError'));
+      };
+      try {
+        if (source instanceof g.Blob) {
+          source.arrayBuffer().then((buf) => {
+            const d = N.decodeImage(new Uint8Array(buf));
+            if (!d) { reject(domError('The source image could not be decoded.', 'InvalidStateError')); return; }
+            try { take(imageDataOf(new Uint8ClampedArray(d.data), d.width, d.height, 'srgb')); } catch (e) { reject(e); }
+          }, reject);
+          return;
+        }
+        if (isA(source, HTMLImageElement) && !source.complete) {
+          source.addEventListener('load', () => { try { take(source); } catch (e) { reject(e); } }, { once: true });
+          source.addEventListener('error', () => reject(domError('The image element contains no image data.', 'InvalidStateError')), { once: true });
+          return;
+        }
+        take(source);
+      } catch (e) { reject(e); }
+    });
+  };
+  class ImageBitmapRenderingContext {
+    constructor() { ILLEGAL(); }
+    get canvas() { return this[S].canvas; }
+    transferFromImageBitmap(bm) {
+      const canvas = this[S].canvas;
+      const isEl = isA(canvas, HTMLCanvasElement);
+      if (bm !== null) {
+        const [w, h, closed] = bitmapSize(bm);
+        if (closed) throw domError("Failed to execute 'transferFromImageBitmap': The input ImageBitmap has been detached", 'InvalidStateError');
+        if (isEl) { canvas.width = w; canvas.height = h; }
+      }
+      const t = isEl ? surfaceOf(canvas) : this[S].surface;
+      // The native bitmap is replaced whole: size, pixels and origin.
+      const size = bm === null ? null : bitmapSize(bm);
+      if (N.canvasBitmapTransfer(t.owner, bm) !== true) throw new TypeError("Failed to execute 'transferFromImageBitmap': parameter 1 is not of type 'ImageBitmap'.");
+      if (isEl) t.generation = N.canvasSync(t.owner);
+      else if (size) { t.width = size[0]; t.height = size[1]; }
+      markDirty(t);
+    }
+  }
+  tag(ImageBitmapRenderingContext, 'ImageBitmapRenderingContext');
+
+  define('CanvasRenderingContext2D', CanvasRenderingContext2D);
+  define('OffscreenCanvasRenderingContext2D', OffscreenCanvasRenderingContext2D);
+  define('OffscreenCanvas', OffscreenCanvas);
+  define('CanvasGradient', CanvasGradient);
+  define('CanvasPattern', CanvasPattern);
+  define('Path2D', Path2D);
+  define('ImageData', ImageData);
+  define('ImageBitmap', ImageBitmap);
+  define('ImageBitmapRenderingContext', ImageBitmapRenderingContext);
+  define('TextMetrics', TextMetrics);
+})

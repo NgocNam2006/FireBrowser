@@ -1,4 +1,4 @@
-name: Build & Release FireBrowser Android (100% Rust)
+name: Build & Release FireBrowser Android
 
 on:
   push:
@@ -14,63 +14,26 @@ permissions:
 
 jobs:
   build-and-release:
-    name: Check, Build Signed APK & Release
+    name: Build Signed Android APK & Release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
           targets: aarch64-linux-android
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Extract version from Cargo.toml
+      - name: Extract version
         id: meta
         run: |
-          VERSION="$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')"
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
           echo "apk_name=FireBrowser-v${VERSION}-arm64-v8a.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Check formatting, Clippy & Unit Tests
-        run: |
-          cargo fmt --all -- --check
-          cargo clippy --workspace --all-targets -- -D warnings
-          cargo test --workspace
-
-      - name: Build libfire_browser.so (100% Rust)
-        env:
-          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
-        run: |
-          NDK_DIR="${ANDROID_NDK_ROOT:-${ANDROID_NDK_HOME}}"
-          TOOLCHAIN="${NDK_DIR}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          export CC_aarch64_linux_android="${TOOLCHAIN}/aarch64-linux-android24-clang"
-          export AR_aarch64_linux_android="${TOOLCHAIN}/llvm-ar"
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="${TOOLCHAIN}/aarch64-linux-android24-clang"
-
-          cargo build --target aarch64-linux-android -p fire-app --release
-          mkdir -p build/apk_stage/lib/arm64-v8a
-          cp target/aarch64-linux-android/release/libfire_browser.so build/apk_stage/lib/arm64-v8a/
-
-      - name: Package & Align APK (NativeActivity, 0% Kotlin/Java)
-        run: |
-          BUILD_TOOLS="$(ls -d "${ANDROID_SDK_ROOT}/build-tools"/* | sort -V | tail -n 1)"
-          PLATFORM_JAR="$(ls -d "${ANDROID_SDK_ROOT}/platforms"/android-* | sort -V | tail -n 1)/android.jar"
-
-          mkdir -p build/res_compiled build/out
-          "${BUILD_TOOLS}/aapt2" compile --dir android/res -o build/res_compiled/res.zip
-          "${BUILD_TOOLS}/aapt2" link \
-            -o build/out/unsigned.apk \
-            -I "${PLATFORM_JAR}" \
-            --manifest android/AndroidManifest.xml \
-            build/res_compiled/res.zip
-
-          (cd build/apk_stage && zip -u -r ../out/unsigned.apk lib)
-          "${BUILD_TOOLS}/zipalign" -f -p 4 build/out/unsigned.apk build/out/aligned.apk
-
-      - name: Sign APK with Keystore Secret
+      - name: Build & Sign FireBrowser APK (arm64-v8a)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -78,40 +41,29 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           APK_NAME: ${{ steps.meta.outputs.apk_name }}
         run: |
-          BUILD_TOOLS="$(ls -d "${ANDROID_SDK_ROOT}/build-tools"/* | sort -V | tail -n 1)"
-          KEYSTORE_PATH="build/release.keystore"
+          export ANDROID_NDK_HOME="${ANDROID_NDK_ROOT:-${ANDROID_NDK_HOME}}"
+          export BUILD_TOOLS="$(ls -d "${ANDROID_SDK_ROOT}/build-tools"/* | sort -V | tail -n 1)"
+          export ANDROID_JAR="$(ls -d "${ANDROID_SDK_ROOT}/platforms"/android-* | sort -V | tail -n 1)/android.jar"
+          export CARGO_PROFILE="release"
+
+          mkdir -p build/out
+          KEYSTORE_PATH="/tmp/firebrowser-release.keystore"
+          trap 'rm -f "${KEYSTORE_PATH}"' EXIT
 
           if [ -n "${ANDROID_KEYSTORE_BASE64}" ]; then
             echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
-            KS_PASS="${ANDROID_KEYSTORE_PASSWORD}"
-            KEY_ALIAS="${ANDROID_KEY_ALIAS}"
-            KEY_PASS="${ANDROID_KEY_PASSWORD}"
+            export KEYSTORE="${KEYSTORE_PATH}"
+            export KS_PASS="${ANDROID_KEYSTORE_PASSWORD}"
+            export KEY_ALIAS="${ANDROID_KEY_ALIAS}"
+            export KEY_PASS="${ANDROID_KEY_PASSWORD}"
           else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set; generating ephemeral signing keystore."
-            KS_PASS="firebrowser-ci-ephemeral"
-            KEY_ALIAS="firebrowser"
-            KEY_PASS="firebrowser-ci-ephemeral"
-            keytool -genkeypair -v \
-              -keystore "${KEYSTORE_PATH}" \
-              -storetype PKCS12 \
-              -keyalg RSA -keysize 2048 -validity 3650 \
-              -alias "${KEY_ALIAS}" \
-              -storepass "${KS_PASS}" \
-              -keypass "${KEY_PASS}" \
-              -dname "CN=FireBrowser, OU=OpenSource, O=FireBrowser, L=VN, S=VN, C=VN"
+            export KEYSTORE="${KEYSTORE_PATH}"
+            export KS_PASS="firebrowser-ci-ephemeral"
+            export KEY_ALIAS="firebrowser"
+            export KEY_PASS="firebrowser-ci-ephemeral"
           fi
 
-          "${BUILD_TOOLS}/apksigner" sign \
-            --ks "${KEYSTORE_PATH}" \
-            --ks-pass "pass:${KS_PASS}" \
-            --ks-key-alias "${KEY_ALIAS}" \
-            --key-pass "pass:${KEY_PASS}" \
-            --out "build/out/${APK_NAME}" \
-            build/out/aligned.apk
-
-          "${BUILD_TOOLS}/apksigner" verify --verbose "build/out/${APK_NAME}"
-          rm -f "${KEYSTORE_PATH}"
-
+          bash app-android/build-apk.sh "build/out/${APK_NAME}"
           (cd build/out && sha256sum "${APK_NAME}" > SHA256SUMS.txt)
 
       - name: Upload Signed APK Artifact

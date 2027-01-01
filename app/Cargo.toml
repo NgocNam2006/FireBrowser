@@ -1,0 +1,90 @@
+[package]
+name = "rabbithole"
+description = "RabbitHole Browser: a web browser written from scratch, no Chromium/WebKit/Gecko"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "rabbithole"
+path = "src/main.rs"
+
+[[test]]
+name = "jit_cli"
+path = "tests/jit_cli.rs"
+required-features = ["jit"]
+
+[features]
+# Controlled Windows media experiments only. Excluded from release builds.
+lab-h264 = ["dep:rabbithole-media", "rabbithole-media/lab-h264"]
+# The baseline JavaScript compiler is enabled by default on supported targets.
+default = ["jit"]
+# TLS through BoringSSL configured like Chromium instead of rustls.
+tls-boring = ["rabbithole-net/tls-boring"]
+jit = ["rabbithole-js/jit", "rabbithole-engine/jit", "rabbithole-agent/jit"]
+
+[dependencies]
+rabbithole-tls.workspace = true
+rabbithole-engine.workspace = true
+rabbithole-gfx.workspace = true
+rabbithole-net.workspace = true
+rabbithole-agent.workspace = true
+rabbithole-js.workspace = true
+rabbithole-sandbox.workspace = true
+winit = "0.30"
+# OpenGL ES bindings for the GPU presenter (experimental, off by default).
+glow = "0.16"
+softbuffer = "0.4"
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+arboard = { version = "3", default-features = false }
+dirs = "6"
+miniz_oxide = "0.8"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# The tests of the GPU process, which only Android starts.
+[target.'cfg(unix)'.dev-dependencies]
+rabbithole-webgl.workspace = true
+
+# Desktop GL contexts for the GPU presenter (experimental, off by default):
+# CGL on macOS, EGL on Linux, WGL on Windows. Android has its own EGL code.
+[target.'cfg(target_os = "macos")'.dependencies.glutin]
+version = "0.32"
+default-features = false
+
+[target.'cfg(not(any(target_os = "macos", target_os = "android")))'.dependencies.glutin]
+version = "0.32"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.5"
+# Plain CGL for the offscreen contexts of the tests and the bench.
+cgl = "0.3"
+objc2-foundation = { version = "0.2", default-features = false, features = ["NSData"] }
+objc2-app-kit = { version = "0.2", default-features = false, features = ["NSApplication", "NSImage", "NSResponder"] }
+
+[target.'cfg(windows)'.dependencies]
+rabbithole-media = { workspace = true, optional = true }
+windows-sys = { version = "0.61", features = [
+    "Wdk_Foundation",
+    "Wdk_Storage_FileSystem",
+    "Win32_Foundation",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_JobObjects",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_WindowsProgramming",
+] }
