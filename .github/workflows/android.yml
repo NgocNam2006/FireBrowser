@@ -52,8 +52,8 @@ jobs:
       - name: Build libfire_browser.so (100% Rust)
         env:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_ROOT:-${ANDROID_NDK_HOME}}"
           mkdir -p build/apk_stage/lib/arm64-v8a
           cargo ndk -t arm64-v8a -p 24 -o build/apk_stage/lib build -p fire-app --release
 
