@@ -34,6 +34,10 @@ impl FireBrowserApp {
             .map(|hit| hit.action.clone());
 
         let Some(action) = action else {
+            if self.state.omnibox_focused {
+                self.state.omnibox_focused = false;
+                self.state.search_suggestions.clear();
+            }
             return false;
         };
 
@@ -58,14 +62,23 @@ impl FireBrowserApp {
                 self.state.omnibox_focused = true;
                 want_keyboard = true;
             }
+            UiAction::ClearOmnibox => {
+                self.state.omnibox_text.clear();
+                self.state.search_suggestions.clear();
+                want_keyboard = true;
+            }
+            UiAction::SubmitOmnibox => {
+                let query = self.state.omnibox_text.clone();
+                self.state.navigate_omnibox_async(&query);
+            }
             UiAction::OpenTabSwitcher => self.state.active_view = ActiveView::TabSwitcher,
             UiAction::OpenMenu => self.state.active_view = ActiveView::MenuSheet,
             UiAction::CloseOverlay => {
                 self.state.omnibox_focused = false;
                 self.state.active_view = ActiveView::Browser;
             }
-            UiAction::Back => self.state.go_back(),
-            UiAction::Forward => self.state.go_forward(),
+            UiAction::Back => self.state.go_back_async(),
+            UiAction::Forward => self.state.go_forward_async(),
             UiAction::Reload => {
                 let url = self.state.current_tab().url.clone();
                 self.state.start_navigate_async(&url);
@@ -241,7 +254,7 @@ mod android_entry {
                                                 let dy = y - ly;
                                                 if dx.abs() > 4.0 || dy.abs() > 4.0 {
                                                     dragged = true;
-                                                    scroll_vel_y = dy;
+                                                    scroll_vel_y = scroll_vel_y * 0.4 + dy * 0.6;
                                                     browser.handle_scroll(dx, dy);
                                                     dirty = true;
                                                 }
@@ -275,7 +288,7 @@ mod android_entry {
                                                 browser.state.active_view =
                                                     fire_core::ActiveView::Browser;
                                             } else {
-                                                browser.state.go_back();
+                                                browser.state.go_back_async();
                                             }
                                             dirty = true;
                                         }
@@ -315,9 +328,9 @@ mod android_entry {
             }
 
             // Smooth 60fps inertial fling scrolling after finger lifts
-            if touch_down.is_none() && scroll_vel_y.abs() > 0.6 {
+            if touch_down.is_none() && scroll_vel_y.abs() > 0.5 {
                 browser.handle_scroll(0.0, scroll_vel_y);
-                scroll_vel_y *= 0.90;
+                scroll_vel_y *= 0.92;
                 dirty = true;
             } else if touch_down.is_none() {
                 scroll_vel_y = 0.0;
@@ -344,13 +357,19 @@ mod android_entry {
             let dst_w = guard.width().min(width as usize);
             let dst_h = guard.height().min(height as usize);
             if let Some(buf) = guard.bytes() {
+                let copy_len = dst_w * 4;
                 for row in 0..dst_h {
                     let src_start = row * (width as usize) * 4;
                     let dst_start = row * stride * 4;
-                    let copy_len = dst_w * 4;
                     if src_start + copy_len <= rgba.len() && dst_start + copy_len <= buf.len() {
-                        for i in 0..copy_len {
-                            buf[dst_start + i].write(rgba[src_start + i]);
+                        // SAFETY: Bounds for both `rgba` and `buf` are checked above, and the
+                        // source pixmap and Android hardware surface buffer do not overlap.
+                        unsafe {
+                            std::ptr::copy_nonoverlapping(
+                                rgba.as_ptr().add(src_start),
+                                buf.as_mut_ptr().add(dst_start).cast::<u8>(),
+                                copy_len,
+                            );
                         }
                     }
                 }

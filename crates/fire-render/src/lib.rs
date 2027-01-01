@@ -1,8 +1,9 @@
 use fire_core::{
     ActiveView, BrowserState, MenuAction, SearchEngine, SettingsItemId, SettingsSection,
 };
-use fire_style::{build_display_list_with_images, DisplayItem, RgbaColor};
-use fontdue::{Font, FontSettings};
+use fire_style::{build_display_list_with_images, DisplayItem, DisplayList, RgbaColor};
+use fontdue::{Font, FontSettings, Metrics};
+use std::collections::HashMap;
 use std::fs;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
 
@@ -14,6 +15,8 @@ pub enum UiAction {
     ToggleAdBlock,
     CycleSearchEngine,
     FocusOmnibox,
+    ClearOmnibox,
+    SubmitOmnibox,
     OpenTabSwitcher,
     OpenMenu,
     CloseOverlay,
@@ -104,8 +107,32 @@ impl Theme {
     }
 }
 
+struct CachedLayoutKey {
+    tab_id: u64,
+    content_version: u64,
+    width: u32,
+    dark_mode: bool,
+    font_scale_x100: u32,
+    reader_mode: bool,
+    find_query: String,
+}
+
+impl PartialEq for CachedLayoutKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.tab_id == other.tab_id
+            && self.content_version == other.content_version
+            && self.width == other.width
+            && self.dark_mode == other.dark_mode
+            && self.font_scale_x100 == other.font_scale_x100
+            && self.reader_mode == other.reader_mode
+            && self.find_query == other.find_query
+    }
+}
+
 pub struct Renderer {
     font: Option<Font>,
+    glyph_cache: HashMap<(char, u16), (Metrics, Vec<u8>)>,
+    layout_cache: Option<(CachedLayoutKey, DisplayList)>,
     pub pixmap: Pixmap,
 }
 
@@ -115,7 +142,12 @@ impl Renderer {
         let h = height.max(1);
         let pixmap = Pixmap::new(w, h).expect("allocate pixmap");
         let font = load_system_font();
-        Self { font, pixmap }
+        Self {
+            font,
+            glyph_cache: HashMap::with_capacity(512),
+            layout_cache: None,
+            pixmap,
+        }
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
@@ -142,6 +174,9 @@ impl Renderer {
 
         self.pixmap
             .fill(Color::from_rgba8(theme.bg.r, theme.bg.g, theme.bg.b, 255));
+
+        // Subtle dark status-bar backdrop so Android's white clock/battery icons are always readable
+        self.fill_rect(0.0, 0.0, w, top_inset, RgbaColor::rgb(22, 24, 28));
 
         let mut hits = Vec::new();
         let mut content_height = h;
@@ -695,19 +730,65 @@ impl Renderer {
                 theme.text_secondary
             };
             self.draw_text(
-                &truncate_chars(&omni_text, 22),
+                &truncate_chars(&omni_text, if state.omnibox_focused { 16 } else { 22 }),
                 omni_x + eng_w + 12.0 * dp,
                 bar_y + 15.0 * dp,
                 15.0 * dp,
                 omni_color,
             );
+            let right_controls_w = if state.omnibox_focused {
+                66.0 * dp
+            } else {
+                0.0
+            };
             hits.push(HitRegion {
                 x: omni_x + eng_w + 6.0 * dp,
                 y: bar_y,
-                w: (omni_w - eng_w - 6.0 * dp).max(40.0 * dp),
+                w: (omni_w - eng_w - 6.0 * dp - right_controls_w).max(40.0 * dp),
                 h: bar_h,
                 action: UiAction::FocusOmnibox,
             });
+            if state.omnibox_focused {
+                let clear_x = omni_x + omni_w - 66.0 * dp;
+                self.draw_text_centered(
+                    "x",
+                    clear_x + 14.0 * dp,
+                    bar_y + 14.0 * dp,
+                    15.0 * dp,
+                    theme.text_secondary,
+                );
+                hits.push(HitRegion {
+                    x: clear_x,
+                    y: bar_y,
+                    w: 28.0 * dp,
+                    h: bar_h,
+                    action: UiAction::ClearOmnibox,
+                });
+
+                let go_x = omni_x + omni_w - 38.0 * dp;
+                self.fill_rounded_rect(
+                    go_x,
+                    bar_y + 6.0 * dp,
+                    34.0 * dp,
+                    bar_h - 12.0 * dp,
+                    14.0 * dp,
+                    theme.accent,
+                );
+                self.draw_text_centered(
+                    "Đi",
+                    go_x + 17.0 * dp,
+                    bar_y + 15.0 * dp,
+                    12.5 * dp,
+                    RgbaColor::rgb(255, 255, 255),
+                );
+                hits.push(HitRegion {
+                    x: go_x,
+                    y: bar_y,
+                    w: 36.0 * dp,
+                    h: bar_h,
+                    action: UiAction::SubmitOmnibox,
+                });
+            }
 
             // Tab count rounded outline box
             let box_y = bar_y + 11.0 * dp;
@@ -787,34 +868,57 @@ impl Renderer {
 
         let tab = state.current_tab();
         let effective_scale = state.settings.font_scale * dp;
-        let img_dims = tab.image_dimensions();
-        let display_list = if tab.reader_mode {
-            let article = tab.document.extract_reader_mode();
-            let mut reader_html = format!("<h1>{}</h1>", article.title);
-            for p in &article.paragraphs {
-                reader_html.push_str(&format!("<p>{p}</p>"));
-            }
-            let rdoc = fire_dom::HtmlDocument::parse(&reader_html, false);
-            build_display_list_with_images(
-                &rdoc.root,
-                &fire_style::Stylesheet::default(),
-                w,
-                state.settings.dark_mode,
-                effective_scale * 1.05,
-                Some(&tab.find_query),
-                &img_dims,
-            )
-        } else {
-            build_display_list_with_images(
-                &tab.document.root,
-                &tab.stylesheet,
-                w,
-                state.settings.dark_mode,
-                effective_scale,
-                Some(&tab.find_query),
-                &img_dims,
-            )
+        let cache_key = CachedLayoutKey {
+            tab_id: tab.id,
+            content_version: tab.content_version,
+            width: self.pixmap.width(),
+            dark_mode: state.settings.dark_mode,
+            font_scale_x100: (effective_scale * 100.0) as u32,
+            reader_mode: tab.reader_mode,
+            find_query: tab.find_query.clone(),
         };
+        let needs_rebuild = self
+            .layout_cache
+            .as_ref()
+            .map(|(k, _)| k != &cache_key)
+            .unwrap_or(true);
+        if needs_rebuild {
+            let img_dims = tab.image_dimensions();
+            let built = if tab.reader_mode {
+                let article = tab.document.extract_reader_mode();
+                let mut reader_html = format!("<h1>{}</h1>", article.title);
+                for p in &article.paragraphs {
+                    reader_html.push_str(&format!("<p>{p}</p>"));
+                }
+                let rdoc = fire_dom::HtmlDocument::parse(&reader_html, false);
+                build_display_list_with_images(
+                    &rdoc.root,
+                    &fire_style::Stylesheet::default(),
+                    w,
+                    state.settings.dark_mode,
+                    effective_scale * 1.05,
+                    Some(&tab.find_query),
+                    &img_dims,
+                )
+            } else {
+                build_display_list_with_images(
+                    &tab.document.root,
+                    &tab.stylesheet,
+                    w,
+                    state.settings.dark_mode,
+                    effective_scale,
+                    Some(&tab.find_query),
+                    &img_dims,
+                )
+            };
+            self.layout_cache = Some((cache_key, built));
+        }
+        let display_list = self
+            .layout_cache
+            .as_ref()
+            .expect("layout cache populated")
+            .1
+            .clone();
 
         let scroll_y = tab.scroll_y;
         let view_bottom = h - bottom_nav_h;
@@ -936,28 +1040,35 @@ impl Renderer {
             self.fill_rect(0.0, nav_y, w, bottom_nav_h, theme.surface);
             self.fill_rect(0.0, nav_y, w, 1.0 * dp, theme.border);
             let nav_items = [
-                ("<", UiAction::Back),
-                (">", UiAction::Forward),
-                ("Tải lại", UiAction::Reload),
-                ("Trang chủ", UiAction::GoHome),
+                ("<", UiAction::Back, tab.can_go_back()),
+                (">", UiAction::Forward, tab.can_go_forward()),
+                ("Tải lại", UiAction::Reload, true),
+                ("Trang chủ", UiAction::GoHome, true),
             ];
             let slot_w = w / nav_items.len() as f32;
-            for (i, (label, action)) in nav_items.into_iter().enumerate() {
+            for (i, (label, action, enabled)) in nav_items.into_iter().enumerate() {
                 let sx = (i as f32) * slot_w;
+                let col = if enabled {
+                    theme.text_primary
+                } else {
+                    theme.border
+                };
                 self.draw_text_centered(
                     label,
                     sx + slot_w * 0.5,
                     nav_y + 15.0 * dp,
                     14.0 * dp,
-                    theme.text_primary,
+                    col,
                 );
-                hits.push(HitRegion {
-                    x: sx,
-                    y: nav_y,
-                    w: slot_w,
-                    h: 50.0 * dp,
-                    action,
-                });
+                if enabled {
+                    hits.push(HitRegion {
+                        x: sx,
+                        y: nav_y,
+                        w: slot_w,
+                        h: 50.0 * dp,
+                        action,
+                    });
+                }
             }
         }
 
@@ -2239,32 +2350,46 @@ impl Renderer {
     }
 
     fn draw_text(&mut self, text: &str, x: f32, y: f32, px: f32, color: RgbaColor) {
-        let Some(ref font) = self.font else {
+        if self.font.is_none() {
             return;
-        };
+        }
+        let px_key = (px * 4.0).round().clamp(16.0, 2000.0) as u16;
         let pw = self.pixmap.width() as i32;
         let ph = self.pixmap.height() as i32;
-        let data = self.pixmap.data_mut();
 
         let mut cursor_x = x;
         let baseline_y = y + px * 0.85;
 
         for ch in text.chars() {
-            let (metrics, bitmap) = font.rasterize(ch, px);
+            let key = (ch, px_key);
+            if !self.glyph_cache.contains_key(&key) {
+                if self.glyph_cache.len() > 2048 {
+                    self.glyph_cache.clear();
+                }
+                if let Some(ref font) = self.font {
+                    let raster = font.rasterize(ch, px_key as f32 / 4.0);
+                    self.glyph_cache.insert(key, raster);
+                }
+            }
+            let Some((metrics, bitmap)) = self.glyph_cache.get(&key) else {
+                continue;
+            };
             let gx0 = cursor_x.round() as i32 + metrics.xmin;
             let gy0 = baseline_y.round() as i32 - metrics.height as i32 - metrics.ymin;
+            let data = self.pixmap.data_mut();
 
             for row in 0..metrics.height {
                 let py = gy0 + row as i32;
                 if py < 0 || py >= ph {
                     continue;
                 }
+                let row_off = row * metrics.width;
                 for col in 0..metrics.width {
                     let px_i = gx0 + col as i32;
                     if px_i < 0 || px_i >= pw {
                         continue;
                     }
-                    let cov = bitmap[row * metrics.width + col] as u32;
+                    let cov = bitmap[row_off + col] as u32;
                     if cov == 0 {
                         continue;
                     }

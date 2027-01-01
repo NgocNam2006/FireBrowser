@@ -47,12 +47,17 @@ impl SearchEngine {
     }
 
     pub fn build_search_url(self, query: &str) -> String {
-        let base = match self {
-            Self::Google => "https://www.google.com/search",
-            Self::Brave => "https://search.brave.com/search",
-            Self::Bing => "https://www.bing.com/search",
+        let mut url = match self {
+            Self::Google => {
+                let mut u = Url::parse("https://www.google.com/search").expect("valid base url");
+                u.query_pairs_mut()
+                    .append_pair("gbv", "1")
+                    .append_pair("hl", "vi");
+                u
+            }
+            Self::Brave => Url::parse("https://search.brave.com/search").expect("valid base url"),
+            Self::Bing => Url::parse("https://www.bing.com/search").expect("valid base url"),
         };
-        let mut url = Url::parse(base).expect("valid search base url");
         url.query_pairs_mut().append_pair("q", query.trim());
         url.to_string()
     }
@@ -299,6 +304,7 @@ pub struct Tab {
     pub document: HtmlDocument,
     pub stylesheet: Stylesheet,
     pub images: HashMap<String, DecodedImage>,
+    pub content_version: u64,
     pub scroll_y: f32,
     pub desktop_mode: bool,
     pub reader_mode: bool,
@@ -326,6 +332,7 @@ impl Tab {
             document,
             stylesheet: Stylesheet::default(),
             images: HashMap::new(),
+            content_version: 1,
             scroll_y: 0.0,
             desktop_mode: false,
             reader_mode: false,
@@ -535,6 +542,22 @@ impl BrowserState {
         }
         self.suggestion_seq = self.suggestion_seq.wrapping_add(1);
         let seq = self.suggestion_seq;
+
+        // Instant local matches from bookmarks/history while Google Suggest loads
+        let lower = trimmed.to_lowercase();
+        let mut local: Vec<String> = self
+            .bookmarks
+            .iter()
+            .map(|b| b.title.clone())
+            .chain(self.history.iter().map(|h| h.title.clone()))
+            .filter(|t| t.to_lowercase().contains(&lower))
+            .take(3)
+            .collect();
+        local.dedup();
+        if !local.is_empty() {
+            self.search_suggestions = local;
+        }
+
         let tx = self.bg_tx.clone();
         thread::spawn(move || {
             let suggestions = fetch_google_suggestions(&trimmed);
@@ -708,6 +731,7 @@ impl BrowserState {
                         if let Some((img_key, img_val)) = direct_image {
                             tab.images.insert(img_key, img_val);
                         }
+                        tab.content_version = tab.content_version.wrapping_add(1);
                         tab.scroll_y = 0.0;
 
                         if tab.id == self.current_tab().id {
@@ -755,6 +779,7 @@ impl BrowserState {
                 BgEvent::ImageReady { tab_id, src, image } => {
                     if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == tab_id) {
                         tab.images.insert(src, image);
+                        tab.content_version = tab.content_version.wrapping_add(1);
                     }
                 }
                 BgEvent::SuggestionsReady { seq, suggestions } => {
@@ -886,6 +911,17 @@ impl BrowserState {
         }
     }
 
+    pub fn go_back_async(&mut self) {
+        if self.current_tab().can_go_back() {
+            let url = {
+                let tab = self.current_tab_mut();
+                tab.history_index -= 1;
+                tab.history_stack[tab.history_index].clone()
+            };
+            self.start_navigate_async(&url);
+        }
+    }
+
     pub fn go_forward(&mut self) {
         if self.current_tab().can_go_forward() {
             let url = {
@@ -894,6 +930,17 @@ impl BrowserState {
                 tab.history_stack[tab.history_index].clone()
             };
             self.navigate(&url);
+        }
+    }
+
+    pub fn go_forward_async(&mut self) {
+        if self.current_tab().can_go_forward() {
+            let url = {
+                let tab = self.current_tab_mut();
+                tab.history_index += 1;
+                tab.history_stack[tab.history_index].clone()
+            };
+            self.start_navigate_async(&url);
         }
     }
 
@@ -1537,7 +1584,7 @@ fn default_shortcuts() -> Vec<ShortcutEntry> {
     vec![
         ShortcutEntry {
             title: "Google".to_string(),
-            url: "https://www.google.com".to_string(),
+            url: "https://www.google.com/?gbv=1".to_string(),
         },
         ShortcutEntry {
             title: "Brave".to_string(),
@@ -1590,7 +1637,7 @@ mod tests {
         );
         assert!(state
             .resolve_omnibox_input("rust android")
-            .starts_with("https://www.google.com/search?q="));
+            .starts_with("https://www.google.com/search?"));
 
         state.settings.search_engine = SearchEngine::Brave;
         assert!(state

@@ -24,6 +24,10 @@ const HIDDEN_OR_SR_TOKENS: &[&str] = &[
     "hidden",
     "dropdown-menu",
     "header-menu-wrapper",
+    "header-menu",
+    "mega-menu",
+    "offscreen",
+    "assistive-text",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -219,17 +223,58 @@ impl HtmlDocument {
             children: Vec::new(),
         });
 
-        Self {
+        // Prioritize <main> landmark if the page has one, avoiding giant boilerplate nav dumps
+        let preferred_root = find_landmark(&root, "main")
+            .or_else(|| find_landmark(&root, "article"))
+            .unwrap_or(root);
+
+        let mut doc = Self {
             kind: ContentKind::Html,
             title: ctx.title.trim().to_string(),
             description: ctx.description.trim().to_string(),
-            root,
+            root: preferred_root,
             inline_styles: ctx.inline_styles,
             stylesheet_hrefs: ctx.stylesheet_hrefs,
             image_srcs: ctx.image_srcs,
             links: ctx.links,
             blocked_ad_nodes: ctx.blocked_ad_nodes,
+        };
+
+        // Never render a completely blank screen for JS-only SPA shells
+        if doc.plain_text_lines().is_empty() && doc.image_srcs.is_empty() {
+            let mut fallback_children = Vec::new();
+            let heading = if doc.title.is_empty() {
+                "Trang web yêu cầu JavaScript".to_string()
+            } else {
+                doc.title.clone()
+            };
+            fallback_children.push(DomNode::Element {
+                tag: "h1".to_string(),
+                attrs: BTreeMap::new(),
+                children: vec![DomNode::Text(heading)],
+            });
+            if !doc.description.is_empty() {
+                fallback_children.push(DomNode::Element {
+                    tag: "p".to_string(),
+                    attrs: BTreeMap::new(),
+                    children: vec![DomNode::Text(doc.description.clone())],
+                });
+            }
+            fallback_children.push(DomNode::Element {
+                tag: "p".to_string(),
+                attrs: BTreeMap::new(),
+                children: vec![DomNode::Text(
+                    "Trang này sử dụng nhiều JavaScript để hiển thị nội dung. Bạn có thể dùng thanh tìm kiếm phía trên hoặc bật 'Xem bản máy tính' trong Menu.".to_string(),
+                )],
+            });
+            doc.root = DomNode::Element {
+                tag: "document".to_string(),
+                attrs: BTreeMap::new(),
+                children: fallback_children,
+            };
         }
+
+        doc
     }
 
     pub fn extract_reader_mode(&self) -> ReaderArticle {
@@ -447,8 +492,13 @@ fn convert_handle(handle: &Handle, ctx: &mut ExtractContext) -> Option<DomNode> 
                 .collect();
 
             if tag == "a" {
+                let link_text = collect_dom_text_from_slice(&children);
+                if link_text.eq_ignore_ascii_case("skip to content")
+                    || link_text.eq_ignore_ascii_case("skip to main content")
+                {
+                    return None;
+                }
                 if let Some(href) = attr_map.get("href") {
-                    let link_text = collect_dom_text_from_slice(&children);
                     ctx.links.push(LinkEntry {
                         text: if link_text.is_empty() {
                             href.clone()
@@ -468,6 +518,20 @@ fn convert_handle(handle: &Handle, ctx: &mut ExtractContext) -> Option<DomNode> 
         }
         _ => None,
     }
+}
+
+fn find_landmark(node: &DomNode, target_tag: &str) -> Option<DomNode> {
+    if let DomNode::Element { tag, children, .. } = node {
+        if tag == target_tag && !collect_dom_text_from_slice(children).is_empty() {
+            return Some(node.clone());
+        }
+        for child in children {
+            if let Some(found) = find_landmark(child, target_tag) {
+                return Some(found);
+            }
+        }
+    }
+    None
 }
 
 fn collect_raw_text(handle: &Handle) -> String {
