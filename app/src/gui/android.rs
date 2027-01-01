@@ -895,7 +895,7 @@ impl App {
     pub(crate) fn touch_wakeup(&self) -> Option<Instant> {
         let persist = super::crash_native::persist_due();
         let touch = if self.touch.fling.is_some() {
-            Some(Instant::now() + Duration::from_millis(8))
+            Some(Instant::now() + Duration::from_micros(4000))
         } else if let Some((at, ..)) = self.touch.waiting_tap.filter(|_| self.touch.finger.is_none()) {
             Some(at + TIMEOUT)
         } else if let Some(d) = self.pinch_deadline() {

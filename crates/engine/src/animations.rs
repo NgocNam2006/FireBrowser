@@ -6070,7 +6070,7 @@ impl Engine {
         }
         page.anim.places = None;
         if let Some(engine) = page.incr.style_engine_mut() { engine.end_sample_frame(); }
-        page.anim.next_due = Some(now + 16.0);
+        page.anim.next_due = Some(now + 8.0);
         page.incr.generation() != before || tl_changed
     }
 

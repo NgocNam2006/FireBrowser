@@ -509,7 +509,7 @@ impl Engine {
         page.scroll_in_flight.clear();
         keep.append(&mut page.scroll_animations);
         page.scroll_animations = keep;
-        page.scroll_animation_due = now + 16.0;
+        page.scroll_animation_due = now + 8.0;
         self.release_snap(page);
         out
     }

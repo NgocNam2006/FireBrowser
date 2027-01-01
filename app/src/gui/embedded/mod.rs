@@ -38,7 +38,7 @@ const MIN_FRAME_AGE: Duration = Duration::from_secs(5);
 /// How long a sandboxed frame waits for the processes that are leaving, and
 /// how often it looks.
 const PLACE_WAIT: Duration = Duration::from_secs(1);
-const PLACE_LOOK: Duration = Duration::from_millis(16);
+const PLACE_LOOK: Duration = Duration::from_millis(8);
 /// How often a frame the full pool refused looks for a free place.
 const BLOCKED_LOOK: Duration = Duration::from_secs(2);
 const FRAME_LOAD_TIMEOUT: Duration = Duration::from_secs(60);

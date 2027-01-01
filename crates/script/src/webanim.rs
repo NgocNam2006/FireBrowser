@@ -277,8 +277,8 @@ fn anim_timeline(_realm: &mut Realm, _this: Value, _args: &[Value]) -> JsResult<
         // last value, so reads within a frame interval agree.
         let t = (now - st.time_origin).max(0.0);
         let cur = st.webanim.timeline;
-        if t - cur >= 16.0 {
-            st.webanim.timeline = if cur == 0.0 { t } else { cur + ((t - cur) / 16.0).floor() * 16.0 };
+        if t - cur >= 8.0 {
+            st.webanim.timeline = if cur == 0.0 { t } else { cur + ((t - cur) / 8.0).floor() * 8.0 };
         }
     }
     Ok(Value::Number(st.webanim.timeline))
@@ -301,7 +301,7 @@ fn anim_set_active(realm: &mut Realm, _this: Value, args: &[Value]) -> JsResult<
         // Frames start from the current time.
         let now = with_env(|env| env.now_ms());
         let t = (now - st.time_origin).max(0.0);
-        if t > st.webanim.timeline && st.last_frame + 16.0 < now {
+        if t > st.webanim.timeline && st.last_frame + 8.0 < now {
             st.webanim.timeline = t;
         }
     }

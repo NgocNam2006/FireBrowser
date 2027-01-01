@@ -82,7 +82,7 @@ pub(crate) fn update_rendering(realm: &mut Realm, now: f64, frame: bool) -> bool
         let st = state();
         let st = st.borrow();
         let r = &st.render;
-        (r.hook.clone(), r.active && (frame || now - r.last_run >= 16.0))
+        (r.hook.clone(), r.active && (frame || now - r.last_run >= 8.0))
     };
     let Some(hook) = hook else { return false };
     if !due {
@@ -148,7 +148,7 @@ fn missed_observation(realm: &mut Realm, _this: Value, args: &[Value]) -> JsResu
 /// When the rendering hook will next want to run (if pending).
 pub(crate) fn render_due(st: &HostState) -> Option<f64> {
     let r = &st.render;
-    (r.active && r.hook.is_some() && r.dirty != RenderDirt::None).then(|| r.last_run + 16.0)
+    (r.active && r.hook.is_some() && r.dirty != RenderDirt::None).then(|| r.last_run + 8.0)
 }
 
 /// The DOM node a `Document` / `ShadowRoot` / element argument refers to.

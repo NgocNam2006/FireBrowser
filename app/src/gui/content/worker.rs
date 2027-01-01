@@ -221,12 +221,12 @@ const RECLAIM_LOOK: Duration = Duration::from_millis(100);
 const RECLAIM_LOOK_MOST: Duration = Duration::from_secs(3);
 /// Pointer travel (device px) that turns a press into a drag.
 const DRAG_THRESHOLD: f32 = 4.0;
-/// Minimum interval between `scroll` events (one per frame).
-const SCROLL_EVENT_INTERVAL: Duration = Duration::from_millis(16);
+/// Minimum interval between `scroll` events (120Hz+ pacing).
+const SCROLL_EVENT_INTERVAL: Duration = Duration::from_millis(8);
 /// A sleep up to this long goes on when a result of the network arrives.
-const NETWORK_REST: Duration = Duration::from_millis(10);
+const NETWORK_REST: Duration = Duration::from_millis(3);
 /// How long the messages of a connection wait for one another.
-const NETWORK_BATCH: Duration = Duration::from_millis(16);
+const NETWORK_BATCH: Duration = Duration::from_millis(6);
 
 /// A text control being edited.
 struct ControlEdit {

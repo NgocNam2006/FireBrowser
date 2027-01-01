@@ -276,6 +276,45 @@ public class MainActivity extends RendererActivity {
         super.surfaceCreated(holder);
     }
 
+    /** Request at least 120 Hz (or the highest supported display mode) on Android. */
+    private void enableHighRefreshRate() {
+        try {
+            android.view.Window win = getWindow();
+            if (win == null) return;
+            win.addFlags(android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+            android.view.WindowManager.LayoutParams lp = win.getAttributes();
+            float bestRate = 120f;
+            if (Build.VERSION.SDK_INT >= 23) {
+                android.view.Display display = (Build.VERSION.SDK_INT >= 30)
+                        ? getDisplay()
+                        : getWindowManager().getDefaultDisplay();
+                if (display != null) {
+                    android.view.Display.Mode current = display.getMode();
+                    android.view.Display.Mode best = current;
+                    for (android.view.Display.Mode m : display.getSupportedModes()) {
+                        if (m.getPhysicalWidth() == current.getPhysicalWidth()
+                                && m.getPhysicalHeight() == current.getPhysicalHeight()
+                                && m.getRefreshRate() > best.getRefreshRate()) {
+                            best = m;
+                        }
+                    }
+                    lp.preferredDisplayModeId = best.getModeId();
+                    bestRate = Math.max(best.getRefreshRate(), 120f);
+                }
+            }
+            lp.preferredRefreshRate = bestRate;
+            win.setAttributes(lp);
+        } catch (Throwable ignored) {
+            // Fall back to system default if OEM restricts display mode changes.
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        enableHighRefreshRate();
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         Locale.setDefault(new Locale("vi", "VN"));
@@ -287,6 +326,7 @@ public class MainActivity extends RendererActivity {
         setIntent(new Intent(this, getClass()).setAction(Intent.ACTION_MAIN));
         holdWindow();
         super.onCreate(state);
+        enableHighRefreshRate();
         // NativeActivity takes back what the manifest says: with a text field in
         // the window some phones would open the keyboard at each start.
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE

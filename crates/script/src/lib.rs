@@ -1775,11 +1775,11 @@ impl ScriptHost {
                     st.intensive_gate = now_ms + INTENSIVE_BATCH_MS;
                 }
             }
-            // Animation frames (~60 Hz).
+            // Animation frames (120Hz+ target).
             let frame_due = {
                 let st = state();
                 let st = st.borrow();
-                !st.throttling_at(now_ms) && !st.render_suppressed && (!st.rafs.is_empty() || st.webanim.frames_wanted() || st.vt_pending) && now_ms - st.last_frame >= 16.0
+                !st.throttling_at(now_ms) && !st.render_suppressed && (!st.rafs.is_empty() || st.webanim.frames_wanted() || st.vt_pending) && now_ms - st.last_frame >= 8.0
             };
             if frame_due {
                 let held = webgl::frames_held();
@@ -1922,7 +1922,7 @@ impl ScriptHost {
             if intensive && t.chain >= INTENSIVE_CHAIN { d.max(st.intensive_gate) } else { d }
         }).fold(None, |acc: Option<f64>, d| Some(acc.map(|a| a.min(d)).unwrap_or(d)));
         if !throttling && !st.render_suppressed && (!st.rafs.is_empty() || st.webanim.frames_wanted() || st.vt_pending) {
-            let frame = st.last_frame + 16.0;
+            let frame = st.last_frame + 8.0;
             due = Some(due.map(|d| d.min(frame)).unwrap_or(frame));
         }
         if st.media_active() && !throttling {
