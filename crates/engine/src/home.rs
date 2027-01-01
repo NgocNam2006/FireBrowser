@@ -1,61 +1,184 @@
-//! The built-in `about:home` page.
+//! Trang mở đầu `about:home` thuần của FireBrowser.
 
 pub const HOME_HTML: &str = concat!(
     r#"<!DOCTYPE html>
-<html>
+<html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RabbitHole</title>
+<title>FireBrowser</title>
 <style>
-  body { margin: 0; background: #090f19; color: #f0f7f9; font-family: "RabbitHole UI", sans-serif; }
-  .hero { text-align: center; padding: 56px 24px 36px 24px; }
-  .hero svg { display: block; width: 176px; height: 176px; margin: 0 auto 20px auto; }
-  .hero h1 { font-family: "RabbitHole Display", "RabbitHole UI", sans-serif; font-size: 44px; font-weight: bold; margin: 0 0 8px 0; letter-spacing: 0; }
-  .hero p { margin: 0; font-size: 18px; color: #9baebd; }
-  .hero .tag { display: inline-block; background: #111d2a; color: #9baebd; border: 1px solid #243746; padding: 4px 14px; border-radius: 14px; font-size: 13px; margin-top: 22px; }
-  main { max-width: 820px; margin: 0 auto; padding: 8px 32px 24px 32px; }
-  h2 { font-family: "RabbitHole Display", "RabbitHole UI", sans-serif; font-size: 20px; font-weight: bold; border-bottom: 1px solid #243746; padding-bottom: 6px; margin-top: 36px; }
-  .cards { display: flex; }
-  .card { background: #111d2a; border: 1px solid #243746; border-radius: 10px; padding: 14px 16px; margin: 8px; width: 33%; }
-  .card h3 { margin: 0 0 6px 0; font-size: 16px; }
-  .card p { margin: 0; font-size: 14px; color: #9baebd; }
-  a { color: #70edb0; text-decoration: none; }
-  ul.links li { margin: 6px 0; }
-  code { background: #111d2a; border: 1px solid #243746; padding: 1px 5px; border-radius: 4px; font-family: monospace; }
-  .lede { color: #9baebd; font-size: 15px; line-height: 1.5; text-align: center; }
-  .footer { margin-top: 40px; font-size: 13px; color: #9baebd; text-align: center; }
-  table { border-collapse: collapse; margin: 12px 0; }
-  td, th { border: 1px solid #243746; padding: 6px 12px; text-align: left; }
-  th { background: #111d2a; }
-  .measurements { width: 100%; font-size: 14px; }
-  .measurements th, .measurements td { padding: 9px 10px; vertical-align: top; }
-  .measurements tbody th { width: 19%; background: #0f1824; }
-  .measurements .result { font-weight: bold; width: 23%; }
-  .measurements .source { display: block; color: #9baebd; font-size: 11px; margin-top: 4px; overflow-wrap: anywhere; }
-  .measurements .source a { color: #9baebd; text-decoration: underline; }
-  .speedometer tbody th { width: 16%; }
-  .speedometer .result { width: 20%; }
-  .speedometer .versions { display: block; color: #9baebd; font-size: 12px; font-weight: normal; margin-top: 2px; }
-  .measurement-note { color: #9baebd; font-size: 14px; line-height: 1.5; }
-  @media (max-width: 640px) {
-    .hero { padding: 36px 16px 24px 16px; }
-    .hero svg { width: 136px; height: 136px; }
-    main { padding: 8px 16px 16px 16px; }
-    .measurements thead { display: none; }
-    .measurements, .measurements tbody, .measurements tr, .measurements th, .measurements td { display: block; width: auto; }
-    .measurements { font-size: 13px; margin: 8px 0; }
-    .measurements tr { background: #111d2a; border: 1px solid #243746; border-radius: 8px; margin: 0 0 10px 0; padding: 10px 12px; }
-    .measurements th, .measurements td, .measurements tbody th { border: none; background: none; padding: 0; width: auto; }
-    .measurements tbody th { font-size: 15px; margin-bottom: 4px; }
-    .measurements .result, .speedometer .result { font-size: 15px; margin-bottom: 4px; width: auto; }
-    .speedometer tbody th { width: auto; }
-    .measurements .measured, .measurements .pairs { color: #9baebd; margin-top: 2px; }
-    .measurements .scope { margin-top: 6px; }
-    .measurements .measured::before { content: "Measured "; }
-    .measurements .pairs::before { content: "Pairs: "; }
-    .cards { display: block; }
-    .card { width: auto; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #121418;
+    color: #f4f5f7;
+    font-family: "RabbitHole UI", system-ui, -apple-system, sans-serif;
+  }
+  .hero {
+    text-align: center;
+    padding: 44px 20px 24px 20px;
+  }
+  .hero svg {
+    display: block;
+    width: 112px;
+    height: 112px;
+    margin: 0 auto 16px auto;
+  }
+  .hero h1 {
+    font-family: "RabbitHole Display", "RabbitHole UI", sans-serif;
+    font-size: 36px;
+    font-weight: 700;
+    margin: 0 0 8px 0;
+    letter-spacing: -0.5px;
+    color: #ffffff;
+  }
+  .hero p {
+    margin: 0 auto;
+    max-width: 440px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #a4acb8;
+  }
+  .badge {
+    display: inline-block;
+    background: #1e2229;
+    color: #ff8a50;
+    border: 1px solid #352924;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 16px;
+  }
+  main {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 8px 18px 36px 18px;
+  }
+  .search-box {
+    display: flex;
+    background: #1c2026;
+    border: 1px solid #2c323c;
+    border-radius: 26px;
+    padding: 6px 8px 6px 18px;
+    margin: 8px 0 24px 0;
+  }
+  .search-box input {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #f4f5f7;
+    font-size: 15px;
+    padding: 8px 4px;
+  }
+  .search-box button {
+    border: none;
+    border-radius: 20px;
+    background: #f45c24;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 18px;
+  }
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #8b94a3;
+    margin: 22px 0 12px 4px;
+  }
+  .shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 -6px;
+  }
+  .shortcut {
+    display: block;
+    width: 25%;
+    padding: 6px;
+    text-decoration: none;
+    text-align: center;
+    color: #eef1f5;
+  }
+  .shortcut-inner {
+    background: #1a1e24;
+    border: 1px solid #282e38;
+    border-radius: 16px;
+    padding: 14px 8px;
+  }
+  .shortcut-icon {
+    display: inline-block;
+    width: 42px;
+    height: 42px;
+    line-height: 42px;
+    border-radius: 21px;
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: #ffffff;
+  }
+  .ic-google { background: #4285f4; }
+  .ic-brave { background: #f45c24; }
+  .ic-bing { background: #00897b; }
+  .ic-github { background: #3b4252; }
+  .shortcut-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #e6eaf0;
+  }
+  .shield-pill {
+    text-align: center;
+    background: #17241e;
+    border: 1px solid #244734;
+    color: #6ee7a0;
+    border-radius: 16px;
+    padding: 12px 16px;
+    margin: 20px 0;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .cards {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 -6px;
+  }
+  .card-wrap {
+    width: 50%;
+    padding: 6px;
+  }
+  .card {
+    background: #1a1e24;
+    border: 1px solid #282e38;
+    border-radius: 16px;
+    padding: 14px 16px;
+    height: 100%;
+  }
+  .card h3 {
+    margin: 0 0 6px 0;
+    font-size: 15px;
+    color: #ffffff;
+  }
+  .card p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #9aa3b2;
+  }
+  a { color: #ff8a50; text-decoration: none; }
+  .footer {
+    margin-top: 28px;
+    font-size: 12px;
+    color: #7d8696;
+    text-align: center;
+    line-height: 1.6;
+  }
+  @media (max-width: 520px) {
+    .shortcut { width: 50%; }
+    .card-wrap { width: 100%; }
   }
 </style>
 </head>
@@ -64,55 +187,68 @@ pub const HOME_HTML: &str = concat!(
   "#,
     include_str!("home-symbol.svg"),
     r#"
-  <h1>RabbitHole</h1>
-  <p>A different way into the web.</p>
-  <span class="tag" id="build-version">v"#,
+  <h1>FireBrowser</h1>
+  <p>Nhanh gọn, độc lập bằng Rust, chặn quảng cáo và bảo vệ quyền riêng tư của bạn.</p>
+  <span class="badge" id="build-version">v"#,
     include_str!(concat!(env!("OUT_DIR"), "/home-version.txt")),
-    r#" &middot; own HTML, CSS, JavaScript and rendering engines</span>
+    r#"</span>
 </div>
 <main>
-  <p class="lede">A web browser written from scratch. No Chromium, no WebKit, no Gecko, no webview.</p>
-  <p class="lede"><a href="https://rabbitholebrowser.org/">RabbitHole website</a> &middot; <a href="https://rhengine.com/">RHEngine website</a></p>
-  <h2>Compatibility</h2>
-  <p class="measurement-note">The latest recorded results included in this build. Percentages apply to the listed test corpora; they do not guarantee that every site works. Dates identify measurements, not the browser build date.</p>
-"#,
-    include_str!(concat!(env!("OUT_DIR"), "/home-metrics.html")),
-    r#"
-  <p class="measurement-note">The JavaScript JIT is on by default in the Windows and Linux x86-64, macOS Apple silicon, and Android arm64 builds. Experimental WebGL and Service Worker features have focused tests.</p>
-  <h2>Speedometer 3.1</h2>
-  <p class="measurement-note">Each row compares this release with the previous one on the same machine, in alternating pairs of runs. The ratio is the median of the per-pair score ratios, newer over older: above 1 means faster. Ratios are not comparable between platforms or with other browsers.</p>
-"#,
-    include_str!(concat!(env!("OUT_DIR"), "/home-speedometer.html")),
-    r#"
-  <h2>Try a few pages</h2>
-  <ul class="links">
-    <li><a href="https://example.com/">example.com</a> &ndash; the classic</li>
-    <li><a href="https://en.wikipedia.org/wiki/Web_browser">Wikipedia: Web browser</a></li>
-    <li><a href="https://news.ycombinator.com/">Hacker News</a></li>
-    <li><a href="https://lite.duckduckgo.com/lite/">DuckDuckGo Lite</a> &ndash; search without JavaScript</li>
-    <li><a href="https://www.gnu.org/">gnu.org</a></li>
-    <li><a href="https://github.com/i234dev/RabbitHoleBrowser">RabbitHole on GitHub</a></li>
-  </ul>
+  <form class="search-box" action="https://www.google.com/search" method="get">
+    <input type="text" name="q" placeholder="Tìm kiếm với Google hoặc nhập địa chỉ..." autocomplete="off">
+    <button type="submit">Tìm</button>
+  </form>
 
-  <h2>What is rendering this page</h2>
-  <div class="cards">
-    <div class="card"><h3>HTML</h3><p>A WHATWG-style tokenizer and a forgiving tree builder with implied tags and scope handling.</p></div>
-    <div class="card"><h3>CSS</h3><p>Tokenizer, selectors with specificity, media queries, cascade and inheritance.</p></div>
-    <div class="card"><h3>Layout &amp; paint</h3><p>Block, inline, float, flex, grid and table layout, painted by a software rasterizer with anti-aliased text.</p></div>
+  <div class="section-title">Lối tắt nhanh</div>
+  <div class="shortcuts">
+    <a class="shortcut" href="https://www.google.com/">
+      <div class="shortcut-inner">
+        <span class="shortcut-icon ic-google">G</span>
+        <span class="shortcut-label">Google</span>
+      </div>
+    </a>
+    <a class="shortcut" href="https://search.brave.com/">
+      <div class="shortcut-inner">
+        <span class="shortcut-icon ic-brave">B</span>
+        <span class="shortcut-label">Brave</span>
+      </div>
+    </a>
+    <a class="shortcut" href="https://www.bing.com/">
+      <div class="shortcut-inner">
+        <span class="shortcut-icon ic-bing">Bi</span>
+        <span class="shortcut-label">Bing</span>
+      </div>
+    </a>
+    <a class="shortcut" href="https://github.com/NgocNam2006/FireBrowser">
+      <div class="shortcut-inner">
+        <span class="shortcut-icon ic-github">GH</span>
+        <span class="shortcut-label">GitHub</span>
+      </div>
+    </a>
   </div>
 
-  <h2>Keyboard</h2>
-  <table>
-    <tr><th>Keys</th><th>Action</th></tr>
-    <tr><td><code>Ctrl+L</code></td><td>Focus the address bar</td></tr>
-    <tr><td><code>Enter</code></td><td>Go (plain words search DuckDuckGo)</td></tr>
-    <tr><td><code>Alt+&larr;</code> / <code>Alt+&rarr;</code></td><td>Back / forward</td></tr>
-    <tr><td><code>F5</code></td><td>Reload</td></tr>
-    <tr><td><code>Space</code>, <code>PageDown</code>, arrows</td><td>Scroll</td></tr>
-  </table>
+  <div class="shield-pill">Bạn đã được bảo vệ &middot; Chặn quảng cáo &amp; cô lập tiến trình đang bật</div>
 
-  <p>There is also a command line: <code>rabbithole text &lt;url&gt;</code>, <code>rabbithole screenshot &lt;url&gt;</code>, and an MCP server with <code>rabbithole mcp</code>.</p>
-  <p class="footer">RabbitHole is licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. This page is rendered by RabbitHole's own browser engines.</p>
+  <div class="section-title">Điểm nổi bật</div>
+  <div class="cards">
+    <div class="card-wrap">
+      <div class="card">
+        <h3>Nhân trình duyệt Rust</h3>
+        <p>Tích hợp bộ đọc HTML5, CSS, Layout, JavaScript JIT, WebAssembly và đồ họa độc lập.</p>
+      </div>
+    </div>
+    <div class="card-wrap">
+      <div class="card">
+        <h3>Riêng tư &amp; An toàn</h3>
+        <p>Tách biệt tiến trình dựng trang trên Android, chặn quảng cáo và trình theo dõi ngay từ lõi.</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="footer">
+    FireBrowser &middot; Mã nguồn mở <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a><br>
+    <a href="https://github.com/NgocNam2006/FireBrowser">NgocNam2006/FireBrowser</a>
+  </p>
 </main>
 </body>
 </html>

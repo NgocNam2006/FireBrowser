@@ -3,11 +3,11 @@ resolver = "2"
 members = ["crates/*", "app", "app-android"]
 
 [workspace.package]
-version = "0.2.87"
+version = "0.0.6-beta"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/i234dev/RabbitHoleBrowser"
-authors = ["i234dev"]
+repository = "https://github.com/NgocNam2006/FireBrowser"
+authors = ["NgocNam2006"]
 
 [workspace.dependencies]
 rabbithole-dom = { path = "crates/dom" }

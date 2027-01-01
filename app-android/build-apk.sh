@@ -93,10 +93,9 @@ export AR_aarch64_linux_android=${AR_aarch64_linux_android:-$TC/llvm-ar}
 export RANLIB_aarch64_linux_android=${RANLIB_aarch64_linux_android:-$TC/llvm-ranlib}
 
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1)
-IFS=. read -r MAJ MIN PAT <<<"$VERSION"
-# 0.2.77 shipped with code 2200. Anchor the Cargo version sequence at
-# 0.2.78 = 2300 so an unmodified build installs over earlier APKs.
-VERSION_CODE=$((2300 + MAJ * 1000000 + (MIN - 2) * 1000 + (PAT - 78)))
+CLEAN_VER="${VERSION%%-*}"
+IFS=. read -r MAJ MIN PAT <<<"$CLEAN_VER"
+VERSION_CODE=$((2400 + MAJ * 100000 + MIN * 1000 + PAT))
 # Test builds (RH_APK_TEST=1): the next release's versionCode, so the
 # installer offers an update over the current release and the next release
 # still installs over the test build, and a versionName naming the revision.
@@ -129,7 +128,7 @@ else
 fi
 PROFILE_ENV=$(echo "$PROFILE" | tr 'a-z-' 'A-Z_')
 export "CARGO_PROFILE_${PROFILE_ENV}_STRIP=false"
-${CARGO:-cargo} build --locked -p rabbithole-android --target $TARGET --profile "$PROFILE"
+${CARGO:-cargo} build -p rabbithole-android --target $TARGET --profile "$PROFILE"
 TARGET_DIR=${CARGO_TARGET_DIR:-$ROOT/target}
 SO="$TARGET_DIR/$TARGET/$PROFILE/librabbithole.so"
 [ -f "$SO" ] || { echo "missing $SO" >&2; exit 1; }
@@ -170,7 +169,7 @@ license_files=(
     assets/fonts/LICENSE-Inter.txt
     assets/fonts/LICENSE-SpaceGrotesk.txt
     crates/js/data/locale-info-unicode.LICENSE
-    tools/unicode/LICENSE-UNICODE.txt
+    assets/licenses/LICENSE-UNICODE.txt
     vendor/sctp-proto/LICENSE-APACHE
     vendor/sctp-proto/LICENSE-MIT
 )
