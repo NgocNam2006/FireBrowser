@@ -154,7 +154,21 @@ pub struct MouseDown {
 }
 
 /// Shown when anything but a page of the browser asks for an internal action.
-const BLOCKED_ACTION: &str = "Blocked an internal action from a web page";
+static OTA_CACHE: std::sync::Mutex<Option<(Instant, Option<pages::OtaRelease>)>> = std::sync::Mutex::new(None);
+static OTA_FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn ota_cached_release() -> Option<pages::OtaRelease> {
+    OTA_CACHE.lock().ok().and_then(|g| g.as_ref().and_then(|(_, r)| r.clone()))
+}
+
+fn ota_cache_stale() -> bool {
+    OTA_CACHE.lock().ok().is_none_or(|g| match g.as_ref() {
+        Some((at, _)) => at.elapsed() > Duration::from_secs(120),
+        None => true,
+    })
+}
+
+const BLOCKED_ACTION: &str = "Đã chặn thao tác nội bộ từ trang web bên ngoài";
 const BLOCKED_DATA: &str = "A page cannot open a data: address as a page of its own";
 /// Kinds of text that are files to keep, not pages.
 const DATA_FILES: [&str; 7] = ["text/csv", "text/x-csv", "text/comma-separated-values", "text/tab-separated-values", "text/calendar", "text/vcard", "text/x-vcard"];
@@ -2371,12 +2385,8 @@ impl App {
             "crashes" => pages::crashes_page(&self.crash_reports(), self.options.private),
             "media" => pages::media_page(&rabbithole_engine::script::perf::about_text()),
             "update" => {
-                #[cfg(target_os = "android")]
-                let release = android::fetch_url_text("https://api.github.com/repos/NgocNam2006/FireBrowser/releases?per_page=1")
-                    .and_then(|raw| pages::parse_github_release_json(&raw));
-                #[cfg(not(target_os = "android"))]
-                let release: Option<pages::OtaRelease> = None;
-                pages::update_page(rabbithole_engine::VERSION, release.as_ref(), notice)
+                let cached = ota_cached_release();
+                pages::update_page(rabbithole_engine::VERSION, cached.as_ref(), notice)
             }
             "extensions" => {
                 let items = pages::load_extensions(&self.profile.dir);
@@ -2440,6 +2450,50 @@ impl App {
         }
         let html = self.about_html(url, notice);
         self.show_internal(idx, &html, &url.to_string(), push_history);
+        if url.path == "update" && ota_cache_stale() {
+            self.fetch_ota_async(idx, false);
+        }
+    }
+
+    fn fetch_ota_async(&mut self, idx: usize, force_notice: bool) {
+        #[cfg(target_os = "android")]
+        {
+            if OTA_FETCHING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                return;
+            }
+            let Some(proxy) = self.proxy.clone() else {
+                OTA_FETCHING.store(false, std::sync::atomic::Ordering::SeqCst);
+                return;
+            };
+            let _ = std::thread::Builder::new().name("ota-check".into()).spawn(move || {
+                let release = android::fetch_url_text("https://api.github.com/repos/NgocNam2006/FireBrowser/releases?per_page=1")
+                    .and_then(|raw| pages::parse_github_release_json(&raw));
+                let ok = release.is_some();
+                if let Ok(mut guard) = OTA_CACHE.lock() {
+                    *guard = Some((Instant::now(), release));
+                }
+                OTA_FETCHING.store(false, std::sync::atomic::Ordering::SeqCst);
+                let _ = proxy.send_event(UserEvent::Task(Box::new(move |app: &mut App| {
+                    let on_update = app.tabs.get(idx)
+                        .and_then(|t| t.current_url.as_ref())
+                        .is_some_and(|u| u.scheme == "about" && u.path == "update");
+                    if on_update {
+                        let notice = if force_notice {
+                            Some(if ok { "Đã cập nhật thông tin phát hành mới nhất từ GitHub." } else { "Không thể kết nối GitHub lúc này. Vui lòng thử lại." })
+                        } else {
+                            None
+                        };
+                        let url = about_page("update");
+                        let html = app.about_html(&url, notice);
+                        app.show_internal(idx, &html, &url.to_string(), false);
+                    }
+                })));
+            });
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            let _ = (idx, force_notice);
+        }
     }
 
     /// `rabbithole://...` links and forms of the internal pages. The caller has
@@ -2456,8 +2510,8 @@ impl App {
                 self.show_about_page(idx, &about_page("downloads"), false);
             }
             "ota" => {
-                let mut notice: Option<String> = None;
                 if path == "install" {
+                    let mut notice: Option<String> = None;
                     if let Some(apk_url) = qv("url") {
                         #[cfg(target_os = "android")]
                         {
@@ -2472,10 +2526,11 @@ impl App {
                             notice = Some(format!("Tải APK tại: {apk_url}"));
                         }
                     }
+                    self.show_about_page_with(idx, &about_page("update"), false, notice.as_deref());
                 } else {
-                    notice = Some("Đã kiểm tra bản phát hành mới nhất từ GitHub.".to_string());
+                    self.show_about_page_with(idx, &about_page("update"), false, Some("Đang kiểm tra bản phát hành mới nhất từ GitHub..."));
+                    self.fetch_ota_async(idx, true);
                 }
-                self.show_about_page_with(idx, &about_page("update"), false, notice.as_deref());
             }
             "ext" => {
                 let mut items = pages::load_extensions(&self.profile.dir);

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*", "app", "app-android"]
 
 [workspace.package]
-version = "0.0.10-beta"
+version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/NgocNam2006/FireBrowser"
@@ -35,7 +35,7 @@ rabbithole-wptserve = { path = "crates/wptserve" }
 [profile.release]
 opt-level = 3
 lto = "thin"
-codegen-units = 2
+codegen-units = 1
 strip = true
 
 [profile.ci]

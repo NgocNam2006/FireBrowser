@@ -199,9 +199,9 @@ fn edit_buffer(b: &mut TextBuffer, composed: &mut Option<(usize, usize)>, edit: 
             b.text.replace_range(e..z, "");
             b.text.replace_range(a..s, "");
             let gone = s - a;
-            b.caret -= gone;
-            b.anchor = b.anchor.map(|x| x - gone);
-            *composed = old.map(|o| (o.0 - gone, o.1 - gone));
+            b.caret = b.caret.saturating_sub(gone).min(b.text.len());
+            b.anchor = b.anchor.map(|x| x.saturating_sub(gone).min(b.text.len()));
+            *composed = old.map(|o| (o.0.saturating_sub(gone).min(b.text.len()), o.1.saturating_sub(gone).min(b.text.len())));
         }
         ImeEdit::Select { start, end } => {
             let (s, e) = (byte_after(&b.text, from, i64::from(*start)), byte_after(&b.text, from, i64::from(*end)));
@@ -225,8 +225,10 @@ impl App {
         let mut target = match self.ui_focus {
             UiFocus::Url => {
                 // The rest of the address the browser proposes was not typed.
+                // Use TextKind::Search (WEB_EDIT_TEXT) instead of TextKind::Url (VARIATION_URI)
+                // so Android IMEs (Gboard, Laban Key, Telex/VNI) keep Vietnamese composition enabled.
                 let end = self.url_inline.filter(|&at| at <= self.url_field.text.len() && self.url_field.selection() == Some((at, self.url_field.text.len()))).unwrap_or(self.url_field.text.len());
-                browser(false, of_buffer(&self.url_field, end, composing), TextKind::Url, EnterKey::Go)
+                browser(false, of_buffer(&self.url_field, end, composing), TextKind::Search, EnterKey::Go)
             }
             UiFocus::Find => browser(false, whole(&tab.find.field), TextKind::Text, EnterKey::Search),
             UiFocus::Console => browser(false, whole(&tab.console_input), TextKind::Url, EnterKey::Go),
@@ -309,7 +311,7 @@ impl App {
         self.ime.composed = composed;
         if !matches!(edit, ImeEdit::Finish | ImeEdit::Recompose { .. } | ImeEdit::Select { .. }) {
             match self.ui_focus {
-                UiFocus::Url => self.on_url_text_changed(typed),
+                UiFocus::Url => self.on_url_text_changed(typed && self.ime.composed.is_none()),
                 UiFocus::Find => self.refresh_find(),
                 _ => {}
             }
