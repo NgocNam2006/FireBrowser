@@ -1,45 +1,30 @@
-# Reporting a security issue
+# Chính sách bảo mật & Báo cáo lỗ hổng
 
-RabbitHole is an experimental browser. Avoid sensitive accounts and personal
-data. Use a clean, temporary profile for reproductions. The
-[process model and its limits](docs/multiprocess.md#process-model) describe
-which builds and commands isolate web content.
+**FireBrowser** là trình duyệt mã nguồn mở đang trong giai đoạn phát triển. Khi kiểm thử hoặc tái hiện lỗi bảo mật, vui lòng sử dụng hồ sơ sạch và tránh dùng tài khoản hoặc dữ liệu cá nhân nhạy cảm.
 
-## Contact
+## Cách liên hệ báo cáo lỗ hổng
 
-Open the repository's [Security tab](https://github.com/i234dev/RabbitHoleBrowser/security).
-If **Report a vulnerability** is available, use it to start a private report.
-GitHub describes [how private reporting works](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability).
+Vui lòng mở mục [Security của kho lưu trữ FireBrowser](https://github.com/NgocNam2006/FireBrowser/security) và chọn **Report a vulnerability** để gửi báo cáo riêng tư tới người duy trì dự án.
 
-If the button is absent, [open an issue](https://github.com/i234dev/RabbitHoleBrowser/issues/new)
-with the title **Private security contact requested**. The only information
-needed there is a request for a maintainer to arrange a private channel.
-Wait for that channel before sharing technical details. Public issues, pull
-requests and CI logs are visible to everyone.
+Nếu nút báo cáo riêng tư chưa hiển thị, bạn có thể [tạo một issue mới](https://github.com/NgocNam2006/FireBrowser/issues/new) với tiêu đề **Yêu cầu kênh liên hệ bảo mật riêng tư** (không đính kèm chi tiết kỹ thuật khai thác trong issue công khai). Vui lòng chờ phản hồi để trao đổi qua kênh riêng tư, vì các issue công khai, pull request và nhật ký CI đều hiển thị với mọi người.
 
-## What to include privately
+## Thông tin cần cung cấp khi báo cáo riêng tư
 
-- The full browser version or commit, operating system and CPU architecture.
-- The command or interface used, the renderer mode shown on `about:version`
-  and any changes to the default settings.
-- The expected and observed behavior, possible impact and a small reproduction
-  using synthetic data, if available.
-- Whether the issue is reproducible with a fresh profile and default settings,
-  if you can check this safely.
+- Phiên bản FireBrowser đầy đủ hoặc mã commit, phiên bản Android và kiến trúc CPU (ví dụ `arm64-v8a`).
+- Các bước tái hiện cụ thể, hành vi kỳ vọng và hành vi thực tế quan sát được.
+- Mức độ ảnh hưởng dự kiến và mẫu dữ liệu kiểm thử tối giản (nếu có).
+- Xác nhận xem lỗi có tái hiện được trên hồ sơ mới với cài đặt mặc định hay không.
 
-Remove credentials, personal URLs, cookies, account identifiers, local paths
-and profile data. Keep full dumps and raw traces private unless the maintainer
-asks for a specific, sanitized excerpt.
+Vui lòng loại bỏ mật khẩu, cookie, đường dẫn riêng tư, thông tin tài khoản và dữ liệu cá nhân trước khi gửi báo cáo hoặc nhật ký lỗi.
 
-## Triage and updates
+## Phạm vi ưu tiên xử lý
 
-Reports against the latest release and current `main` are the most useful.
-For older builds, include the last version known to work. Priorities include
-sandbox failures, exposure of another site's data, unsafe local file access
-and memory safety errors. Please coordinate disclosure with the maintainer
-so affected users can update.
+Các báo cáo áp dụng trên bản phát hành mới nhất hoặc nhánh `main` hiện tại sẽ được ưu tiên xem xét, đặc biệt gồm:
+- Lỗi vượt rào cản cô lập tiến trình (`isolatedProcess` / sandbox).
+- Rò rỉ dữ liệu giữa các trang web khác nguồn (cross-origin).
+- Truy cập trái phép tệp cục bộ hoặc lỗi an toàn bộ nhớ.
+- Lộ lọt thông tin nhạy cảm trong quy trình build/ký ứng dụng (keystore và secrets phải luôn nằm trong GitHub Secrets, tuyệt đối không đưa vào mã nguồn).
 
-There is no guaranteed response time, fixed security release schedule or
-backport commitment. Check the [changelog](CHANGELOG.md) for merged changes
-and the [published releases](https://github.com/i234dev/RabbitHoleBrowser/releases)
-for available updates. A change on a validation branch can still fail testing.
+## Cập nhật & Công bố có trách nhiệm
+
+Vui lòng phối hợp công bố lỗ hổng cùng người duy trì để người dùng có thời gian cập nhật lên bản vá mới nhất tại [GitHub Releases](https://github.com/NgocNam2006/FireBrowser/releases).
