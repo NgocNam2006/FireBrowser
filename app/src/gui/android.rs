@@ -1323,8 +1323,7 @@ pub fn fetch_url_text(url: &str) -> Option<String> {
         if res.is_null() {
             return Ok(None);
         }
-        let s: String = jni::objects::JString::from(res).try_to_string(env)?;
-        Ok(Some(s))
+        Ok(Some(super::crash_native::jstr(env, res)))
     })
     .flatten()
 }
