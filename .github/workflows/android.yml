@@ -3,6 +3,10 @@ name: Build & Release FireBrowser Android
 on:
   push:
     branches: ["main"]
+    paths-ignore:
+      - "README.md"
+      - "SECURITY.md"
+      - "LICENSE"
   workflow_dispatch:
 
 concurrency:

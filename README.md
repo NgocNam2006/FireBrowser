@@ -1,7 +1,8 @@
 # FireBrowser (`com.firebrowser`)
 
-**FireBrowser** là trình duyệt web mã nguồn mở dành cho Android với nhân trình duyệt độc lập viết bằng Rust, hỗ trợ cách ly tiến trình dựng trang trên Android và tích hợp sẵn các công cụ bảo vệ quyền riêng tư.
+**FireBrowser** là trình duyệt web mã nguồn mở dành cho Android với nhân trình duyệt độc lập viết bằng Rust, giao diện **Neo-Tokyo Cyber** hiện đại (hỗ trợ Sáng/Tối), thuần Tiếng Việt và tích hợp sẵn các công cụ bảo vệ quyền riêng tư, dịch thuật, tiện ích mở rộng và cập nhật OTA ngay trong ứng dụng.
 
+- **Trang giới thiệu & Tải về:** https://ngocnam2006.github.io/FireBrowser/
 - **Package Name:** `com.firebrowser`
 - **Giấy phép:** [Apache License 2.0](LICENSE)
 - **Bản phát hành (APK đã ký sẵn):** [GitHub Releases](https://github.com/NgocNam2006/FireBrowser/releases)
@@ -9,21 +10,28 @@
 
 ---
 
-## Tính năng chính
+## Tính năng nổi bật
 
-- **Nhân trình duyệt độc lập (Rust):** Hỗ trợ HTML5, CSS, bộ bố cục (Layout), JavaScript Engine tích hợp JIT, WebAssembly, WebGL, SVG và phát đa phương tiện.
-- **Kiến trúc đa tiến trình trên Android:** Các tiến trình dựng trang chạy ở chế độ cô lập (`isolatedProcess`) tách biệt với tiến trình giao diện chính.
-- **Chặn quảng cáo & bảo vệ quyền riêng tư:** Tích hợp sẵn bộ lọc chặn quảng cáo, trình theo dõi và tùy chọn quản lý cookie.
-- **Đa dạng công cụ tìm kiếm:** Hỗ trợ sẵn **Google**, **Brave Search**, **Bing**, **DuckDuckGo** và **Startpage**, kèm gợi ý thanh địa chỉ, dấu trang, lịch sử và quản lý tệp tải về.
-- **Đóng gói chuẩn Android hiện đại:** Hỗ trợ căn chỉnh 16 KiB cho các thiết bị Android 15+, tự động build và ký APK trên GitHub Actions.
+- **Nhân trình duyệt độc lập bằng Rust:** Hỗ trợ HTML5, CSS hiện đại, bộ bố cục (Layout), JavaScript Engine tích hợp JIT, WebAssembly, WebGL, SVG và phát đa phương tiện.
+- **Giao diện Neo-Tokyo Cyber (Tối / Sáng):** Thiết kế bo tròn thân thiện, tối ưu cho thao tác một tay trên điện thoại, chuyển đổi nhanh **Theo hệ thống / Sáng / Tối** trong 1 chạm.
+- **Thuần Tiếng Việt & Vùng Việt Nam (`vi-VN`):** Tự động thiết lập `Accept-Language: vi-VN` và `hl=vi&gl=vn` (Google và các trang web tự hiển thị tiếng Việt), hỗ trợ gõ Tiếng Việt Telex/VNI mượt mà ngay trên thanh tìm kiếm.
+- **Dịch trang web tích hợp (Google Dịch):** Dịch nhanh trang web đang xem sang tiếng Việt trực tiếp từ menu chính.
+- **Tiện ích mở rộng linh hoạt (`about:extensions`):**
+  - Hỗ trợ duyệt và cài tiện ích từ **Cửa hàng Chrome (Chrome Web Store)** với chế độ tương thích Chrome Desktop.
+  - Hỗ trợ **nhập trực tiếp tệp tiện ích từ thiết bị** (`.crx`, `.zip`, `.js`, `.user.js`) qua trình chọn tệp Android.
+- **Cập nhật OTA qua GitHub ngay trong app (`about:update`):** Kiểm tra phiên bản mới bất đồng bộ trên nền, đọc ghi chú phát hành định dạng Markdown, tải và cài đặt APK trực tiếp bằng `PackageInstaller` của Android.
+- **Chặn quảng cáo & Bảo vệ quyền riêng tư:** Tích hợp sẵn trình chặn quảng cáo/theo dõi, quản lý hộp thoại cookie tự động, cửa sổ ẩn danh bảo vệ màn hình (`FLAG_SECURE`) và kiến trúc đa tiến trình cách ly (`isolatedProcess`).
+- **Đa dạng công cụ tìm kiếm:** Mặc định **Google**, dễ dàng chuyển đổi sang **Brave Search**, **Bing**, **DuckDuckGo** hoặc **Startpage** trong Cài đặt.
+- **Tối ưu hiệu năng Android:** Bật sẵn tiled rendering, GPU compositing (OpenGL ES), cuộn mượt và căn chỉnh 16 KiB cho Android 15+.
 
 ---
 
 ## Cài đặt
 
-1. Truy cập trang [Releases](https://github.com/NgocNam2006/FireBrowser/releases).
-2. Tải tệp `FireBrowser-*-arm64-v8a.apk` mới nhất (đã được ký sẵn) và kiểm tra mã băm với `SHA256SUMS.txt` nếu cần.
+1. Truy cập trang chủ **https://ngocnam2006.github.io/FireBrowser/** hoặc trang [GitHub Releases](https://github.com/NgocNam2006/FireBrowser/releases).
+2. Tải tệp `FireBrowser-*-arm64-v8a.apk` mới nhất (đã được ký sẵn) và đối chiếu mã băm với `SHA256SUMS.txt` nếu cần.
 3. Cài đặt trực tiếp trên thiết bị Android (`arm64-v8a`, Android 8.0 / API 26 trở lên).
+4. Từ các phiên bản sau, bạn có thể cập nhật trực tiếp ngay trong ứng dụng tại **Menu → Cập nhật OTA (GitHub)**.
 
 ---
 
