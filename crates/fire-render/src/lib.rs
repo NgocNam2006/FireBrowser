@@ -1,11 +1,16 @@
-use fire_core::{ActiveView, BrowserState, MenuAction, SettingsItemId, SettingsSection};
+use fire_core::{
+    ActiveView, BrowserState, MenuAction, SearchEngine, SettingsItemId, SettingsSection,
+};
 use fire_style::{build_display_list, DisplayItem, RgbaColor};
 use fontdue::{Font, FontSettings};
 use std::fs;
-use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Rect, Transform};
+use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UiAction {
+    OnboardingNext,
+    OnboardingFinish,
+    SelectSearchEngine(SearchEngine),
     ToggleAdBlock,
     CycleSearchEngine,
     FocusOmnibox,
@@ -13,7 +18,11 @@ pub enum UiAction {
     OpenMenu,
     CloseOverlay,
     Back,
+    Forward,
+    Reload,
+    GoHome,
     OpenUrl(String),
+    AddQuickShortcut,
     Menu(MenuAction),
     SettingsItem(SettingsItemId),
     GoogleSignIn,
@@ -45,6 +54,55 @@ pub struct FrameOutput {
     pub content_height: f32,
 }
 
+#[derive(Clone, Copy)]
+struct Theme {
+    bg: RgbaColor,
+    surface: RgbaColor,
+    surface_alt: RgbaColor,
+    card: RgbaColor,
+    border: RgbaColor,
+    text_primary: RgbaColor,
+    text_secondary: RgbaColor,
+    accent: RgbaColor,
+    accent_soft: RgbaColor,
+    green: RgbaColor,
+    shadow: RgbaColor,
+}
+
+impl Theme {
+    fn for_mode(dark: bool) -> Self {
+        if dark {
+            Self {
+                bg: RgbaColor::rgb(20, 22, 26),
+                surface: RgbaColor::rgb(30, 33, 38),
+                surface_alt: RgbaColor::rgb(42, 46, 52),
+                card: RgbaColor::rgb(34, 37, 43),
+                border: RgbaColor::rgb(58, 63, 72),
+                text_primary: RgbaColor::rgb(242, 244, 248),
+                text_secondary: RgbaColor::rgb(165, 172, 182),
+                accent: RgbaColor::rgb(244, 98, 42),
+                accent_soft: RgbaColor::rgba(244, 98, 42, 42),
+                green: RgbaColor::rgb(52, 199, 89),
+                shadow: RgbaColor::rgba(0, 0, 0, 90),
+            }
+        } else {
+            Self {
+                bg: RgbaColor::rgb(250, 246, 244),
+                surface: RgbaColor::rgb(255, 255, 255),
+                surface_alt: RgbaColor::rgb(236, 234, 240),
+                card: RgbaColor::rgb(255, 255, 255),
+                border: RgbaColor::rgb(224, 220, 228),
+                text_primary: RgbaColor::rgb(26, 25, 34),
+                text_secondary: RgbaColor::rgb(104, 102, 118),
+                accent: RgbaColor::rgb(238, 86, 34),
+                accent_soft: RgbaColor::rgba(238, 86, 34, 28),
+                green: RgbaColor::rgb(38, 166, 86),
+                shadow: RgbaColor::rgba(36, 24, 18, 22),
+            }
+        }
+    }
+}
+
 pub struct Renderer {
     font: Option<Font>,
     pub pixmap: Pixmap,
@@ -69,57 +127,84 @@ impl Renderer {
         }
     }
 
+    pub fn dp_scale(&self) -> f32 {
+        (self.pixmap.width() as f32 / 390.0).clamp(1.0, 4.0)
+    }
+
     pub fn render(&mut self, state: &BrowserState) -> FrameOutput {
         let w = self.pixmap.width() as f32;
         let h = self.pixmap.height() as f32;
-        let dark = state.settings.dark_mode;
+        let dp = self.dp_scale();
+        let top_inset = 42.0 * dp;
+        let bottom_inset = 22.0 * dp;
+        let theme = Theme::for_mode(state.settings.dark_mode);
 
-        let bg = if dark {
-            Color::from_rgba8(20, 22, 24, 255)
-        } else {
-            Color::from_rgba8(248, 249, 250, 255)
-        };
-        self.pixmap.fill(bg);
+        self.pixmap
+            .fill(Color::from_rgba8(theme.bg.r, theme.bg.g, theme.bg.b, 255));
 
         let mut hits = Vec::new();
         let mut content_height = h;
 
         match state.active_view {
+            ActiveView::OnboardingWelcome => {
+                self.draw_onboarding_welcome(w, h, dp, top_inset, bottom_inset, &theme, &mut hits);
+            }
+            ActiveView::OnboardingPrivacy => {
+                self.draw_onboarding_privacy(
+                    state,
+                    w,
+                    h,
+                    dp,
+                    top_inset,
+                    bottom_inset,
+                    &theme,
+                    &mut hits,
+                );
+            }
             ActiveView::Browser => {
-                content_height = self.draw_browser_view(state, w, h, dark, &mut hits);
+                content_height = self.draw_browser_view(
+                    state,
+                    w,
+                    h,
+                    dp,
+                    top_inset,
+                    bottom_inset,
+                    &theme,
+                    &mut hits,
+                );
             }
             ActiveView::MenuSheet => {
-                let _ = self.draw_browser_view(state, w, h, dark, &mut Vec::new());
-                self.draw_menu_sheet(state, w, h, &mut hits);
+                let _ = self.draw_browser_view(
+                    state,
+                    w,
+                    h,
+                    dp,
+                    top_inset,
+                    bottom_inset,
+                    &theme,
+                    &mut Vec::new(),
+                );
+                self.draw_menu_sheet(state, w, h, dp, bottom_inset, &mut hits);
             }
             ActiveView::Settings => {
-                content_height = self.draw_settings_view(state, w, h, &mut hits);
+                content_height =
+                    self.draw_settings_view(state, w, h, dp, top_inset, bottom_inset, &mut hits);
             }
             ActiveView::History => {
-                self.draw_list_screen(
-                    "Lịch sử",
-                    &state
-                        .history
-                        .iter()
-                        .map(|e| (e.title.clone(), e.url.clone()))
-                        .collect::<Vec<_>>(),
-                    w,
-                    h,
-                    &mut hits,
-                );
+                let items: Vec<(String, String)> = state
+                    .history
+                    .iter()
+                    .map(|e| (e.title.clone(), e.url.clone()))
+                    .collect();
+                self.draw_list_screen("Lịch sử", &items, w, h, dp, top_inset, &theme, &mut hits);
             }
             ActiveView::Bookmarks => {
-                self.draw_list_screen(
-                    "Dấu trang",
-                    &state
-                        .bookmarks
-                        .iter()
-                        .map(|e| (e.title.clone(), e.url.clone()))
-                        .collect::<Vec<_>>(),
-                    w,
-                    h,
-                    &mut hits,
-                );
+                let items: Vec<(String, String)> = state
+                    .bookmarks
+                    .iter()
+                    .map(|e| (e.title.clone(), e.url.clone()))
+                    .collect();
+                self.draw_list_screen("Dấu trang", &items, w, h, dp, top_inset, &theme, &mut hits);
             }
             ActiveView::Downloads => {
                 let items: Vec<(String, String)> = state
@@ -132,7 +217,16 @@ impl Renderer {
                         )
                     })
                     .collect();
-                self.draw_list_screen("Tệp đã tải về", &items, w, h, &mut hits);
+                self.draw_list_screen(
+                    "Tệp đã tải về",
+                    &items,
+                    w,
+                    h,
+                    dp,
+                    top_inset,
+                    &theme,
+                    &mut hits,
+                );
             }
             ActiveView::RecentTabs => {
                 let items: Vec<(String, String)> = state
@@ -140,28 +234,43 @@ impl Renderer {
                     .iter()
                     .map(|t| (t.title.clone(), t.url.clone()))
                     .collect();
-                self.draw_list_screen("Thẻ gần đây", &items, w, h, &mut hits);
+                self.draw_list_screen(
+                    "Thẻ gần đây",
+                    &items,
+                    w,
+                    h,
+                    dp,
+                    top_inset,
+                    &theme,
+                    &mut hits,
+                );
             }
             ActiveView::TabSwitcher => {
-                self.draw_tab_switcher(state, w, h, &mut hits);
+                self.draw_tab_switcher(state, w, h, dp, top_inset, bottom_inset, &theme, &mut hits);
             }
             ActiveView::LockScreen => {
-                self.draw_lock_screen(state, w, h, &mut hits);
+                self.draw_lock_screen(state, w, h, dp, top_inset, &mut hits);
             }
         }
 
         if let Some(ref banner) = state.status_banner {
-            let bh = 44.0;
-            let by = h - bh - 14.0;
+            let bh = 44.0 * dp;
+            let by = h - bottom_inset - bh - 12.0 * dp;
             self.fill_rounded_rect(
-                16.0,
+                16.0 * dp,
                 by,
-                w - 32.0,
+                w - 32.0 * dp,
                 bh,
-                12.0,
-                RgbaColor::rgba(32, 36, 40, 240),
+                14.0 * dp,
+                RgbaColor::rgba(28, 31, 36, 240),
             );
-            self.draw_text(banner, 28.0, by + 13.0, 14.0, RgbaColor::rgb(112, 224, 132));
+            self.draw_text(
+                &truncate_chars(banner, 42),
+                28.0 * dp,
+                by + 13.0 * dp,
+                13.5 * dp,
+                RgbaColor::rgb(112, 224, 132),
+            );
         }
 
         FrameOutput {
@@ -170,155 +279,496 @@ impl Renderer {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn draw_onboarding_welcome(
+        &mut self,
+        w: f32,
+        h: f32,
+        dp: f32,
+        top_inset: f32,
+        bottom_inset: f32,
+        theme: &Theme,
+        hits: &mut Vec<HitRegion>,
+    ) {
+        // Soft warm ambient glow at bottom
+        self.fill_circle(
+            w * 0.15,
+            h * 0.82,
+            160.0 * dp,
+            RgbaColor::rgba(255, 138, 80, 26),
+        );
+        self.fill_circle(
+            w * 0.88,
+            h * 0.78,
+            180.0 * dp,
+            RgbaColor::rgba(255, 190, 92, 26),
+        );
+
+        let card_x = 20.0 * dp;
+        let card_y = top_inset + 24.0 * dp;
+        let card_w = w - 40.0 * dp;
+        let card_h = (h - card_y - bottom_inset - 44.0 * dp).max(460.0 * dp);
+
+        // Card shadow + surface
+        self.fill_rounded_rect(
+            card_x,
+            card_y + 4.0 * dp,
+            card_w,
+            card_h,
+            24.0 * dp,
+            theme.shadow,
+        );
+        self.fill_rounded_rect(card_x, card_y, card_w, card_h, 24.0 * dp, theme.card);
+
+        // Custom FireBrowser Flame Emblem
+        let cx = w * 0.5;
+        let logo_cy = card_y + 96.0 * dp;
+        self.fill_circle(cx, logo_cy, 54.0 * dp, theme.accent_soft);
+        self.draw_flame_logo(cx, logo_cy, 38.0 * dp);
+
+        self.draw_text_centered(
+            "Chào mừng đến với FireBrowser",
+            cx,
+            card_y + 172.0 * dp,
+            21.0 * dp,
+            theme.text_primary,
+        );
+
+        let subtitle_lines = [
+            "Nhanh gọn, 100% Rust, chặn quảng cáo ngay từ lõi",
+            "và bảo vệ quyền riêng tư của bạn mọi lúc.",
+        ];
+        for (i, line) in subtitle_lines.iter().enumerate() {
+            self.draw_text_centered(
+                line,
+                cx,
+                card_y + 212.0 * dp + (i as f32) * 22.0 * dp,
+                14.0 * dp,
+                theme.text_secondary,
+            );
+        }
+
+        // Friendly feature highlights card
+        let info_x = card_x + 20.0 * dp;
+        let info_y = card_y + 278.0 * dp;
+        let info_w = card_w - 40.0 * dp;
+        let info_h = 132.0 * dp;
+        self.fill_rounded_rect(info_x, info_y, info_w, info_h, 16.0 * dp, theme.surface_alt);
+
+        let bullets = [
+            "• Mã nguồn mở Apache-2.0, không thu thập dữ liệu.",
+            "• Tích hợp sẵn AdBlock ở góc trên bên trái.",
+            "• Tìm kiếm nhanh với Google, Brave và Bing.",
+            "• Nhẹ, mượt và an toàn trên thiết bị Android.",
+        ];
+        for (i, b) in bullets.iter().enumerate() {
+            self.draw_text(
+                b,
+                info_x + 14.0 * dp,
+                info_y + 16.0 * dp + (i as f32) * 27.0 * dp,
+                13.0 * dp,
+                theme.text_primary,
+            );
+        }
+
+        // Primary CTA button ("Tiếp tục")
+        let btn_h = 50.0 * dp;
+        let btn_y = card_y + card_h - btn_h - 24.0 * dp;
+        let btn_x = card_x + 20.0 * dp;
+        let btn_w = card_w - 40.0 * dp;
+        self.fill_rounded_rect(btn_x, btn_y, btn_w, btn_h, 25.0 * dp, theme.accent);
+        self.draw_text_centered(
+            "Tiếp tục",
+            cx,
+            btn_y + 15.0 * dp,
+            16.0 * dp,
+            RgbaColor::rgb(255, 255, 255),
+        );
+        hits.push(HitRegion {
+            x: btn_x,
+            y: btn_y,
+            w: btn_w,
+            h: btn_h,
+            action: UiAction::OnboardingNext,
+        });
+
+        // Pagination dots
+        let dot_y = card_y + card_h + 20.0 * dp;
+        self.fill_circle(cx - 8.0 * dp, dot_y, 4.5 * dp, theme.accent);
+        self.fill_circle(cx + 8.0 * dp, dot_y, 4.0 * dp, theme.border);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_onboarding_privacy(
+        &mut self,
+        state: &BrowserState,
+        w: f32,
+        h: f32,
+        dp: f32,
+        top_inset: f32,
+        bottom_inset: f32,
+        theme: &Theme,
+        hits: &mut Vec<HitRegion>,
+    ) {
+        self.fill_circle(
+            w * 0.2,
+            h * 0.85,
+            160.0 * dp,
+            RgbaColor::rgba(52, 199, 89, 24),
+        );
+        self.fill_circle(
+            w * 0.85,
+            h * 0.8,
+            170.0 * dp,
+            RgbaColor::rgba(255, 138, 80, 26),
+        );
+
+        let card_x = 20.0 * dp;
+        let card_y = top_inset + 24.0 * dp;
+        let card_w = w - 40.0 * dp;
+        let card_h = (h - card_y - bottom_inset - 44.0 * dp).max(460.0 * dp);
+
+        self.fill_rounded_rect(
+            card_x,
+            card_y + 4.0 * dp,
+            card_w,
+            card_h,
+            24.0 * dp,
+            theme.shadow,
+        );
+        self.fill_rounded_rect(card_x, card_y, card_w, card_h, 24.0 * dp, theme.card);
+
+        let cx = w * 0.5;
+        self.draw_text(
+            "Duyệt web sạch với bảo vệ",
+            card_x + 22.0 * dp,
+            card_y + 28.0 * dp,
+            20.0 * dp,
+            theme.text_primary,
+        );
+        self.draw_text(
+            "tích hợp sẵn",
+            card_x + 22.0 * dp,
+            card_y + 54.0 * dp,
+            20.0 * dp,
+            theme.accent,
+        );
+
+        // Minimal phone mockup illustration with AdBlock active
+        let mock_w = 134.0 * dp;
+        let mock_h = 152.0 * dp;
+        let mock_x = cx - mock_w * 0.5;
+        let mock_y = card_y + 92.0 * dp;
+        self.fill_rounded_rect(
+            mock_x,
+            mock_y,
+            mock_w,
+            mock_h,
+            18.0 * dp,
+            RgbaColor::rgb(30, 34, 40),
+        );
+        self.fill_rounded_rect(
+            mock_x + 5.0 * dp,
+            mock_y + 5.0 * dp,
+            mock_w - 10.0 * dp,
+            mock_h - 10.0 * dp,
+            14.0 * dp,
+            theme.bg,
+        );
+        self.fill_circle(cx, mock_y + 14.0 * dp, 3.0 * dp, RgbaColor::rgb(30, 34, 40));
+        self.draw_shield_icon(cx, mock_y + 68.0 * dp, 26.0 * dp, theme.green);
+        self.fill_rounded_rect(
+            mock_x + 16.0 * dp,
+            mock_y + 108.0 * dp,
+            mock_w - 32.0 * dp,
+            24.0 * dp,
+            10.0 * dp,
+            theme.surface,
+        );
+        self.draw_text_centered(
+            "AdBlock: Đang bật",
+            cx,
+            mock_y + 114.0 * dp,
+            10.5 * dp,
+            theme.green,
+        );
+
+        // Quick Search Engine selector (Google / Brave / Bing)
+        self.draw_text(
+            "Chọn công cụ tìm kiếm mặc định:",
+            card_x + 22.0 * dp,
+            card_y + 264.0 * dp,
+            13.5 * dp,
+            theme.text_secondary,
+        );
+        let engines = [
+            SearchEngine::Google,
+            SearchEngine::Brave,
+            SearchEngine::Bing,
+        ];
+        let chip_gap = 10.0 * dp;
+        let chip_w = (card_w - 44.0 * dp - chip_gap * 2.0) / 3.0;
+        let chip_h = 42.0 * dp;
+        let chip_y = card_y + 290.0 * dp;
+        for (i, eng) in engines.iter().enumerate() {
+            let ex = card_x + 22.0 * dp + (i as f32) * (chip_w + chip_gap);
+            let selected = state.settings.search_engine == *eng;
+            let bg = if selected {
+                theme.accent
+            } else {
+                theme.surface_alt
+            };
+            let fg = if selected {
+                RgbaColor::rgb(255, 255, 255)
+            } else {
+                theme.text_primary
+            };
+            self.fill_rounded_rect(ex, chip_y, chip_w, chip_h, 14.0 * dp, bg);
+            self.draw_text_centered(
+                eng.name(),
+                ex + chip_w * 0.5,
+                chip_y + 13.0 * dp,
+                13.5 * dp,
+                fg,
+            );
+            hits.push(HitRegion {
+                x: ex,
+                y: chip_y,
+                w: chip_w,
+                h: chip_h,
+                action: UiAction::SelectSearchEngine(*eng),
+            });
+        }
+
+        // Secondary ("Để sau") & Primary ("Bắt đầu duyệt web") buttons
+        let btn_h = 48.0 * dp;
+        let btn_x = card_x + 20.0 * dp;
+        let btn_w = card_w - 40.0 * dp;
+        let primary_y = card_y + card_h - btn_h - 22.0 * dp;
+        let secondary_y = primary_y - btn_h - 12.0 * dp;
+
+        self.fill_rounded_rect(btn_x, secondary_y, btn_w, btn_h, 24.0 * dp, theme.border);
+        self.fill_rounded_rect(
+            btn_x + 1.5 * dp,
+            secondary_y + 1.5 * dp,
+            btn_w - 3.0 * dp,
+            btn_h - 3.0 * dp,
+            23.0 * dp,
+            theme.card,
+        );
+        self.draw_text_centered(
+            "Không phải bây giờ",
+            cx,
+            secondary_y + 14.0 * dp,
+            15.0 * dp,
+            theme.text_primary,
+        );
+        hits.push(HitRegion {
+            x: btn_x,
+            y: secondary_y,
+            w: btn_w,
+            h: btn_h,
+            action: UiAction::OnboardingFinish,
+        });
+
+        self.fill_rounded_rect(btn_x, primary_y, btn_w, btn_h, 24.0 * dp, theme.accent);
+        self.draw_text_centered(
+            "Bắt đầu duyệt web",
+            cx,
+            primary_y + 14.0 * dp,
+            15.5 * dp,
+            RgbaColor::rgb(255, 255, 255),
+        );
+        hits.push(HitRegion {
+            x: btn_x,
+            y: primary_y,
+            w: btn_w,
+            h: btn_h,
+            action: UiAction::OnboardingFinish,
+        });
+
+        // Pagination dots
+        let dot_y = card_y + card_h + 20.0 * dp;
+        self.fill_circle(cx - 8.0 * dp, dot_y, 4.0 * dp, theme.border);
+        self.fill_circle(cx + 8.0 * dp, dot_y, 4.5 * dp, theme.accent);
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn draw_browser_view(
         &mut self,
         state: &BrowserState,
         w: f32,
         h: f32,
-        dark: bool,
+        dp: f32,
+        top_inset: f32,
+        bottom_inset: f32,
+        theme: &Theme,
         hits: &mut Vec<HitRegion>,
     ) -> f32 {
-        let top_bar_h = if state.fullscreen { 0.0 } else { 68.0 };
+        let top_bar_h = if state.fullscreen {
+            top_inset
+        } else {
+            top_inset + 64.0 * dp
+        };
 
         if !state.fullscreen {
-            let bar_bg = if dark {
-                RgbaColor::rgb(28, 30, 34)
-            } else {
-                RgbaColor::rgb(236, 238, 241)
-            };
-            self.fill_rect(0.0, 0.0, w, top_bar_h, bar_bg);
+            let bar_y = top_inset + 8.0 * dp;
+            let bar_h = 48.0 * dp;
 
             // Top-left AdBlock Shield button right next to URL/Search bar
-            let ab_x = 10.0;
-            let ab_y = 12.0;
-            let ab_w = 54.0;
-            let ab_h = 44.0;
+            let ab_x = 12.0 * dp;
+            let ab_w = 48.0 * dp;
             let ab_bg = if state.adblock.enabled {
-                RgbaColor::rgb(34, 139, 76)
+                RgbaColor::rgba(38, 166, 86, 36)
             } else {
-                RgbaColor::rgb(72, 76, 82)
+                theme.surface_alt
             };
-            self.fill_rounded_rect(ab_x, ab_y, ab_w, ab_h, 12.0, ab_bg);
-            let ab_label = if state.adblock.enabled {
-                format!("AD {}", state.adblock.blocked_count.min(99))
-            } else {
-                "OFF".to_string()
-            };
-            self.draw_text(
-                &ab_label,
-                ab_x + 7.0,
-                ab_y + 14.0,
-                12.0,
-                RgbaColor::rgb(255, 255, 255),
+            self.fill_rounded_rect(ab_x, bar_y, ab_w, bar_h, 24.0 * dp, ab_bg);
+            self.draw_shield_icon(
+                ab_x + ab_w * 0.5,
+                bar_y + bar_h * 0.5,
+                13.0 * dp,
+                if state.adblock.enabled {
+                    theme.green
+                } else {
+                    theme.text_secondary
+                },
             );
             hits.push(HitRegion {
                 x: ab_x,
-                y: ab_y,
+                y: bar_y,
                 w: ab_w,
-                h: ab_h,
+                h: bar_h,
                 action: UiAction::ToggleAdBlock,
             });
 
-            // Search engine badge + Omnibox URL/Search bar
-            let menu_w = 42.0;
-            let tab_w = 42.0;
-            let engine_w = 38.0;
-            let omni_x = ab_x + ab_w + 8.0;
-            let omni_w = (w - omni_x - tab_w - menu_w - 26.0).max(110.0);
-            let omni_bg = if dark {
-                RgbaColor::rgb(44, 47, 52)
-            } else {
-                RgbaColor::rgb(255, 255, 255)
-            };
-            self.fill_rounded_rect(omni_x, ab_y, omni_w, ab_h, 22.0, omni_bg);
+            // Right buttons: Tab counter + 3-dot Menu
+            let menu_w = 36.0 * dp;
+            let tab_w = 36.0 * dp;
+            let menu_x = w - 12.0 * dp - menu_w;
+            let tab_x = menu_x - 8.0 * dp - tab_w;
 
-            // Search Engine badge inside left of omnibox (Google / Brave / Bing)
+            // Omnibox pill in between AdBlock and Tabs
+            let omni_x = ab_x + ab_w + 8.0 * dp;
+            let omni_w = (tab_x - omni_x - 10.0 * dp).max(120.0 * dp);
+            self.fill_rounded_rect(omni_x, bar_y, omni_w, bar_h, 24.0 * dp, theme.surface_alt);
+
+            // Search engine selector pill inside left of omnibox (G / Br / Bi)
+            let eng_w = 46.0 * dp;
+            let eng_h = bar_h - 8.0 * dp;
             self.fill_rounded_rect(
-                omni_x + 5.0,
-                ab_y + 6.0,
-                engine_w - 6.0,
-                ab_h - 12.0,
-                14.0,
-                RgbaColor::rgb(52, 168, 83),
+                omni_x + 4.0 * dp,
+                bar_y + 4.0 * dp,
+                eng_w,
+                eng_h,
+                20.0 * dp,
+                theme.surface,
             );
-            self.draw_text(
-                state.settings.search_engine.short_badge(),
-                omni_x + 13.0,
-                ab_y + 14.0,
-                13.0,
-                RgbaColor::rgb(255, 255, 255),
+            self.draw_text_centered(
+                &format!("{} v", state.settings.search_engine.short_badge()),
+                omni_x + 4.0 * dp + eng_w * 0.5,
+                bar_y + 15.0 * dp,
+                12.5 * dp,
+                theme.accent,
             );
             hits.push(HitRegion {
-                x: omni_x + 4.0,
-                y: ab_y + 4.0,
-                w: engine_w,
-                h: ab_h - 8.0,
+                x: omni_x + 4.0 * dp,
+                y: bar_y + 4.0 * dp,
+                w: eng_w,
+                h: eng_h,
                 action: UiAction::CycleSearchEngine,
             });
 
-            let omni_display = if state.omnibox_focused {
+            let omni_text = if state.omnibox_focused {
                 format!("{}|", state.omnibox_text)
-            } else if !state.omnibox_text.is_empty() {
+            } else if !state.omnibox_text.is_empty() && state.omnibox_text != "fire://newtab" {
                 state.omnibox_text.clone()
             } else {
-                format!(
-                    "Tìm với {} hoặc nhập URL",
-                    state.settings.search_engine.name()
-                )
+                "Tìm kiếm".to_string()
             };
-            let omni_text_color = if dark {
-                RgbaColor::rgb(230, 232, 235)
+            let omni_color = if state.omnibox_focused
+                || (!state.omnibox_text.is_empty() && state.omnibox_text != "fire://newtab")
+            {
+                theme.text_primary
             } else {
-                RgbaColor::rgb(32, 33, 36)
+                theme.text_secondary
             };
             self.draw_text(
-                &truncate_chars(&omni_display, 28),
-                omni_x + engine_w + 8.0,
-                ab_y + 14.0,
-                14.0,
-                omni_text_color,
+                &truncate_chars(&omni_text, 22),
+                omni_x + eng_w + 12.0 * dp,
+                bar_y + 15.0 * dp,
+                15.0 * dp,
+                omni_color,
             );
             hits.push(HitRegion {
-                x: omni_x + engine_w + 4.0,
-                y: ab_y,
-                w: (omni_w - engine_w - 4.0).max(40.0),
-                h: ab_h,
+                x: omni_x + eng_w + 6.0 * dp,
+                y: bar_y,
+                w: (omni_w - eng_w - 6.0 * dp).max(40.0 * dp),
+                h: bar_h,
                 action: UiAction::FocusOmnibox,
             });
 
-            // Tabs count button
-            let tab_x = omni_x + omni_w + 8.0;
-            self.fill_rounded_rect(tab_x, ab_y + 4.0, tab_w - 4.0, ab_h - 8.0, 10.0, omni_bg);
-            self.draw_text(
+            // Tab count rounded outline box
+            let box_y = bar_y + 11.0 * dp;
+            let box_s = 26.0 * dp;
+            self.stroke_rounded_rect(
+                tab_x + 5.0 * dp,
+                box_y,
+                box_s,
+                box_s,
+                6.0 * dp,
+                2.0 * dp,
+                theme.text_primary,
+            );
+            self.draw_text_centered(
                 &format!("{}", state.tabs.len()),
-                tab_x + 13.0,
-                ab_y + 14.0,
-                14.0,
-                omni_text_color,
+                tab_x + 5.0 * dp + box_s * 0.5,
+                box_y + 5.0 * dp,
+                13.0 * dp,
+                theme.text_primary,
             );
             hits.push(HitRegion {
                 x: tab_x,
-                y: ab_y,
+                y: bar_y,
                 w: tab_w,
-                h: ab_h,
+                h: bar_h,
                 action: UiAction::OpenTabSwitcher,
             });
 
-            // Menu button (3 dots)
-            let menu_x = tab_x + tab_w + 4.0;
-            self.fill_rounded_rect(menu_x, ab_y + 4.0, menu_w - 6.0, ab_h - 8.0, 10.0, omni_bg);
-            self.draw_text("...", menu_x + 9.0, ab_y + 13.0, 16.0, omni_text_color);
+            // 3 vertical dots menu icon
+            let mx = menu_x + menu_w * 0.5;
+            for offset in [-6.5, 0.0, 6.5] {
+                self.fill_circle(
+                    mx,
+                    bar_y + bar_h * 0.5 + offset * dp,
+                    2.2 * dp,
+                    theme.text_primary,
+                );
+            }
             hits.push(HitRegion {
                 x: menu_x,
-                y: ab_y,
+                y: bar_y,
                 w: menu_w,
-                h: ab_h,
+                h: bar_h,
                 action: UiAction::OpenMenu,
             });
         }
 
-        // Render active page content
+        // If on New Tab, draw the clean friendly FireBrowser Home screen!
+        if state.current_tab().url == "fire://newtab" {
+            self.draw_home_canvas(state, w, top_bar_h, dp, theme, hits);
+            return h;
+        }
+
+        // Otherwise render web page content with ergonomic bottom nav bar
+        let bottom_nav_h = if state.fullscreen {
+            bottom_inset
+        } else {
+            bottom_inset + 52.0 * dp
+        };
+
         let tab = state.current_tab();
+        let effective_scale = state.settings.font_scale * dp;
         let display_list = if tab.reader_mode {
             let article = tab.document.extract_reader_mode();
             let mut reader_html = format!("<h1>{}</h1>", article.title);
@@ -330,8 +780,8 @@ impl Renderer {
                 &rdoc.root,
                 &fire_style::Stylesheet::default(),
                 w,
-                dark,
-                state.settings.font_scale * 1.1,
+                state.settings.dark_mode,
+                effective_scale * 1.05,
                 Some(&tab.find_query),
             )
         } else {
@@ -339,13 +789,14 @@ impl Renderer {
                 &tab.document.root,
                 &tab.stylesheet,
                 w,
-                dark,
-                state.settings.font_scale,
+                state.settings.dark_mode,
+                effective_scale,
                 Some(&tab.find_query),
             )
         };
 
         let scroll_y = tab.scroll_y;
+        let view_bottom = h - bottom_nav_h;
         for item in &display_list.items {
             match item {
                 DisplayItem::Rect {
@@ -357,7 +808,7 @@ impl Renderer {
                     radius,
                 } => {
                     let sy = top_bar_h + *y - scroll_y;
-                    if sy + *rh >= top_bar_h && sy <= h {
+                    if sy + *rh >= top_bar_h && sy <= view_bottom {
                         self.fill_rounded_rect(*x, sy, *rw, *rh, *radius, *color);
                     }
                 }
@@ -370,7 +821,7 @@ impl Renderer {
                     ..
                 } => {
                     let sy = top_bar_h + *y - scroll_y;
-                    if sy + *font_size >= top_bar_h && sy <= h {
+                    if sy + *font_size >= top_bar_h && sy <= view_bottom {
                         self.draw_text(text, *x, sy, *font_size, *color);
                     }
                 }
@@ -379,7 +830,7 @@ impl Renderer {
 
         for link in &display_list.link_hitboxes {
             let sy = top_bar_h + link.y - scroll_y;
-            if sy + link.h >= top_bar_h && sy <= h {
+            if sy + link.h >= top_bar_h && sy <= view_bottom {
                 hits.push(HitRegion {
                     x: link.x,
                     y: sy,
@@ -390,35 +841,278 @@ impl Renderer {
             }
         }
 
+        // Ergonomic bottom quick-nav bar when viewing web pages
+        if !state.fullscreen {
+            let nav_y = h - bottom_nav_h;
+            self.fill_rect(0.0, nav_y, w, bottom_nav_h, theme.surface);
+            self.fill_rect(0.0, nav_y, w, 1.0 * dp, theme.border);
+            let nav_items = [
+                ("<", UiAction::Back),
+                (">", UiAction::Forward),
+                ("Tải lại", UiAction::Reload),
+                ("Trang chủ", UiAction::GoHome),
+            ];
+            let slot_w = w / nav_items.len() as f32;
+            for (i, (label, action)) in nav_items.into_iter().enumerate() {
+                let sx = (i as f32) * slot_w;
+                self.draw_text_centered(
+                    label,
+                    sx + slot_w * 0.5,
+                    nav_y + 15.0 * dp,
+                    14.0 * dp,
+                    theme.text_primary,
+                );
+                hits.push(HitRegion {
+                    x: sx,
+                    y: nav_y,
+                    w: slot_w,
+                    h: 50.0 * dp,
+                    action,
+                });
+            }
+        }
+
         display_list.content_height
     }
 
-    fn draw_menu_sheet(&mut self, state: &BrowserState, w: f32, h: f32, hits: &mut Vec<HitRegion>) {
-        // Scrim overlay
-        self.fill_rect(0.0, 0.0, w, h, RgbaColor::rgba(0, 0, 0, 140));
+    fn draw_home_canvas(
+        &mut self,
+        state: &BrowserState,
+        w: f32,
+        top_bar_h: f32,
+        dp: f32,
+        theme: &Theme,
+        hits: &mut Vec<HitRegion>,
+    ) {
+        // Quick Incognito button on top-right
+        let inc_w = 40.0 * dp;
+        let inc_h = 34.0 * dp;
+        let inc_x = w - 16.0 * dp - inc_w;
+        let inc_y = top_bar_h + 12.0 * dp;
+        let inc_bg = if state.current_tab().incognito {
+            theme.accent
+        } else {
+            theme.surface_alt
+        };
+        self.fill_rounded_rect(inc_x, inc_y, inc_w, inc_h, 17.0 * dp, inc_bg);
+        self.draw_text_centered(
+            "Ẩn",
+            inc_x + inc_w * 0.5,
+            inc_y + 9.0 * dp,
+            12.0 * dp,
+            if state.current_tab().incognito {
+                RgbaColor::rgb(255, 255, 255)
+            } else {
+                theme.text_primary
+            },
+        );
+        hits.push(HitRegion {
+            x: inc_x,
+            y: inc_y,
+            w: inc_w,
+            h: inc_h,
+            action: UiAction::NewTab(!state.current_tab().incognito),
+        });
 
-        let sheet_top = (h * 0.08).max(40.0);
+        // Centered FireBrowser Flame Emblem + Brand Wordmark
+        let cx = w * 0.5;
+        let brand_y = top_bar_h + 74.0 * dp;
+        self.draw_flame_logo(cx - 66.0 * dp, brand_y, 22.0 * dp);
+        let brand_label = if state.current_tab().incognito {
+            "FireBrowser Ẩn danh"
+        } else {
+            "FireBrowser"
+        };
+        self.draw_text(
+            brand_label,
+            cx - 34.0 * dp,
+            brand_y - 14.0 * dp,
+            24.0 * dp,
+            theme.text_primary,
+        );
+
+        // 4-column Circular Shortcut Grid + "+ Thêm lối tắt"
+        let grid_top = brand_y + 48.0 * dp;
+        let cols = 4usize;
+        let margin_x = 18.0 * dp;
+        let cell_w = (w - margin_x * 2.0) / cols as f32;
+        let cell_h = 98.0 * dp;
+        let circle_r = 28.0 * dp;
+
+        let badge_colors = [
+            RgbaColor::rgb(66, 133, 244),
+            RgbaColor::rgb(244, 98, 42),
+            RgbaColor::rgb(0, 137, 123),
+            RgbaColor::rgb(72, 78, 88),
+            RgbaColor::rgb(142, 68, 173),
+        ];
+
+        let total_shortcuts = state.shortcuts.len().min(7);
+        for (idx, sc) in state.shortcuts.iter().take(total_shortcuts).enumerate() {
+            let col = idx % cols;
+            let row = idx / cols;
+            let cell_cx = margin_x + (col as f32 + 0.5) * cell_w;
+            let cell_cy = grid_top + (row as f32) * cell_h + circle_r;
+
+            // Soft shadow + white/surface circle
+            self.fill_circle(cell_cx, cell_cy + 2.5 * dp, circle_r, theme.shadow);
+            self.fill_circle(cell_cx, cell_cy, circle_r, theme.surface);
+
+            let initial = sc
+                .title
+                .chars()
+                .next()
+                .unwrap_or('F')
+                .to_uppercase()
+                .to_string();
+            let badge_color = badge_colors[idx % badge_colors.len()];
+            self.draw_text_centered(
+                &initial,
+                cell_cx,
+                cell_cy - 11.0 * dp,
+                21.0 * dp,
+                badge_color,
+            );
+            self.draw_text_centered(
+                &truncate_chars(&sc.title, 11),
+                cell_cx,
+                cell_cy + circle_r + 8.0 * dp,
+                12.0 * dp,
+                theme.text_primary,
+            );
+            hits.push(HitRegion {
+                x: cell_cx - circle_r - 6.0 * dp,
+                y: cell_cy - circle_r - 4.0 * dp,
+                w: (circle_r + 6.0 * dp) * 2.0,
+                h: cell_h - 6.0 * dp,
+                action: UiAction::OpenUrl(sc.url.clone()),
+            });
+        }
+
+        // "+ Thêm lối tắt" slot
+        let add_idx = total_shortcuts;
+        let add_col = add_idx % cols;
+        let add_row = add_idx / cols;
+        let add_cx = margin_x + (add_col as f32 + 0.5) * cell_w;
+        let add_cy = grid_top + (add_row as f32) * cell_h + circle_r;
+        self.fill_circle(add_cx, add_cy + 2.5 * dp, circle_r, theme.shadow);
+        self.fill_circle(add_cx, add_cy, circle_r, theme.surface);
+        self.draw_text_centered(
+            "+",
+            add_cx,
+            add_cy - 13.0 * dp,
+            24.0 * dp,
+            theme.text_primary,
+        );
+        self.draw_text_centered(
+            "Thêm lối tắt",
+            add_cx,
+            add_cy + circle_r + 8.0 * dp,
+            12.0 * dp,
+            theme.text_primary,
+        );
+        hits.push(HitRegion {
+            x: add_cx - circle_r - 6.0 * dp,
+            y: add_cy - circle_r - 4.0 * dp,
+            w: (circle_r + 6.0 * dp) * 2.0,
+            h: cell_h - 6.0 * dp,
+            action: UiAction::AddQuickShortcut,
+        });
+
+        // Centered Protection Status Pill ("Bạn đã được bảo vệ")
+        let rows_used = (add_idx / cols) + 1;
+        let pill_y = grid_top + (rows_used as f32) * cell_h + 18.0 * dp;
+        let pill_w = 248.0 * dp;
+        let pill_h = 44.0 * dp;
+        let pill_x = cx - pill_w * 0.5;
+        self.fill_rounded_rect(
+            pill_x,
+            pill_y + 2.0 * dp,
+            pill_w,
+            pill_h,
+            22.0 * dp,
+            theme.shadow,
+        );
+        self.fill_rounded_rect(pill_x, pill_y, pill_w, pill_h, 22.0 * dp, theme.surface);
+
+        let shield_col = if state.adblock.enabled {
+            theme.green
+        } else {
+            theme.text_secondary
+        };
+        self.draw_shield_icon(
+            pill_x + 26.0 * dp,
+            pill_y + pill_h * 0.5,
+            10.0 * dp,
+            shield_col,
+        );
+        let status_label = if state.adblock.enabled {
+            if state.adblock.blocked_count > 0 {
+                format!("Bạn đã được bảo vệ ({})", state.adblock.blocked_count)
+            } else {
+                "Bạn đã được bảo vệ".to_string()
+            }
+        } else {
+            "Chặn quảng cáo đang tắt".to_string()
+        };
+        self.draw_text(
+            &status_label,
+            pill_x + 44.0 * dp,
+            pill_y + 13.0 * dp,
+            14.0 * dp,
+            theme.text_primary,
+        );
+        hits.push(HitRegion {
+            x: pill_x,
+            y: pill_y,
+            w: pill_w,
+            h: pill_h,
+            action: UiAction::ToggleAdBlock,
+        });
+    }
+
+    fn draw_menu_sheet(
+        &mut self,
+        state: &BrowserState,
+        w: f32,
+        h: f32,
+        dp: f32,
+        bottom_inset: f32,
+        hits: &mut Vec<HitRegion>,
+    ) {
+        self.fill_rect(0.0, 0.0, w, h, RgbaColor::rgba(0, 0, 0, 145));
+
+        let sheet_top = (h * 0.09).max(52.0 * dp);
         let sheet_h = h - sheet_top;
         self.fill_rounded_rect(
             0.0,
             sheet_top,
             w,
-            sheet_h + 24.0,
-            22.0,
-            RgbaColor::rgb(34, 36, 38),
+            sheet_h + 24.0 * dp,
+            24.0 * dp,
+            RgbaColor::rgb(32, 34, 38),
         );
 
-        // Handle pill
+        // Drag handle pill
         self.fill_rounded_rect(
-            w * 0.5 - 24.0,
-            sheet_top + 10.0,
-            48.0,
-            4.0,
-            2.0,
-            RgbaColor::rgb(96, 100, 104),
+            w * 0.5 - 22.0 * dp,
+            sheet_top + 10.0 * dp,
+            44.0 * dp,
+            4.0 * dp,
+            2.0 * dp,
+            RgbaColor::rgb(96, 100, 108),
         );
 
-        // Horizontal quick action strip (matching screenshots)
+        // Top tap-outside to close
+        hits.push(HitRegion {
+            x: 0.0,
+            y: 0.0,
+            w,
+            h: sheet_top,
+            action: UiAction::Menu(MenuAction::CloseMenu),
+        });
+
+        // Horizontal quick action strip
         let quick_items: &[(&str, MenuAction)] = &[
             ("Lịch sử", MenuAction::History),
             ("Tải về", MenuAction::Downloads),
@@ -433,42 +1127,48 @@ impl Renderer {
             ("Trợ giúp", MenuAction::HelpFeedback),
         ];
 
-        let strip_y = sheet_top + 26.0;
-        let item_w = 78.0;
+        let strip_y = sheet_top + 24.0 * dp;
+        let item_w = 72.0 * dp;
+        let box_s = 50.0 * dp;
         for (idx, (label, action)) in quick_items.iter().enumerate() {
-            let ix = 16.0 + (idx as f32) * item_w - state.menu_strip_scroll_x;
-            if ix + 64.0 < 0.0 || ix > w {
+            let ix = 16.0 * dp + (idx as f32) * item_w - state.menu_strip_scroll_x;
+            if ix + box_s < 0.0 || ix > w {
                 continue;
             }
-            self.fill_rounded_rect(ix, strip_y, 56.0, 56.0, 14.0, RgbaColor::rgb(52, 55, 58));
             self.fill_rounded_rect(
-                ix + 16.0,
-                strip_y + 16.0,
-                24.0,
-                24.0,
-                6.0,
+                ix,
+                strip_y,
+                box_s,
+                box_s,
+                14.0 * dp,
+                RgbaColor::rgb(48, 51, 56),
+            );
+            self.fill_circle(
+                ix + box_s * 0.5,
+                strip_y + box_s * 0.5,
+                11.0 * dp,
                 RgbaColor::rgb(52, 199, 89),
             );
-            self.draw_text(
+            self.draw_text_centered(
                 &truncate_chars(label, 10),
-                ix - 2.0,
-                strip_y + 62.0,
-                11.0,
+                ix + box_s * 0.5,
+                strip_y + box_s + 6.0 * dp,
+                10.5 * dp,
                 RgbaColor::rgb(232, 234, 237),
             );
             hits.push(HitRegion {
                 x: ix,
                 y: strip_y,
-                w: 64.0,
-                h: 78.0,
+                w: box_s + 10.0 * dp,
+                h: box_s + 24.0 * dp,
                 action: UiAction::Menu(*action),
             });
         }
 
         // 2x2 Primary Grid
-        let grid_y = strip_y + 92.0;
-        let col_w = (w - 44.0) * 0.5;
-        let btn_h = 52.0;
+        let grid_y = strip_y + 84.0 * dp;
+        let col_w = (w - 42.0 * dp) * 0.5;
+        let btn_h = 46.0 * dp;
         let grid_buttons = [
             (0, 0, "+ Thẻ mới", MenuAction::NewTab),
             (1, 0, "Thẻ ẩn danh mới", MenuAction::NewIncognitoTab),
@@ -476,15 +1176,15 @@ impl Renderer {
             (1, 1, "Dịch...", MenuAction::Translate),
         ];
         for (col, row, label, action) in grid_buttons {
-            let bx = 16.0 + (col as f32) * (col_w + 12.0);
-            let by = grid_y + (row as f32) * (btn_h + 10.0);
-            self.fill_rounded_rect(bx, by, col_w, btn_h, 14.0, RgbaColor::rgb(56, 59, 62));
+            let bx = 16.0 * dp + (col as f32) * (col_w + 10.0 * dp);
+            let by = grid_y + (row as f32) * (btn_h + 10.0 * dp);
+            self.fill_rounded_rect(bx, by, col_w, btn_h, 14.0 * dp, RgbaColor::rgb(54, 57, 62));
             self.draw_text(
                 label,
-                bx + 14.0,
-                by + 18.0,
-                14.0,
-                RgbaColor::rgb(238, 240, 242),
+                bx + 14.0 * dp,
+                by + 15.0 * dp,
+                13.5 * dp,
+                RgbaColor::rgb(240, 242, 246),
             );
             hits.push(HitRegion {
                 x: bx,
@@ -496,8 +1196,8 @@ impl Renderer {
         }
 
         // Middle grouped card
-        let mid_y = grid_y + (btn_h + 10.0) * 2.0 + 10.0;
-        let row_h = 44.0;
+        let mid_y = grid_y + (btn_h + 10.0 * dp) * 2.0 + 10.0 * dp;
+        let row_h = 41.0 * dp;
         let mid_items = [
             (
                 "Xem bản máy tính",
@@ -510,40 +1210,52 @@ impl Renderer {
             ("Tìm trong trang...", MenuAction::FindInPage, None),
         ];
         self.fill_rounded_rect(
-            16.0,
+            16.0 * dp,
             mid_y,
-            w - 32.0,
+            w - 32.0 * dp,
             row_h * mid_items.len() as f32,
-            16.0,
-            RgbaColor::rgb(50, 53, 56),
+            16.0 * dp,
+            RgbaColor::rgb(46, 49, 54),
         );
         for (i, (label, action, checkbox)) in mid_items.iter().enumerate() {
             let ry = mid_y + (i as f32) * row_h;
             if i > 0 {
-                self.fill_rect(28.0, ry, w - 56.0, 1.0, RgbaColor::rgb(64, 67, 70));
+                self.fill_rect(
+                    28.0 * dp,
+                    ry,
+                    w - 56.0 * dp,
+                    1.0 * dp,
+                    RgbaColor::rgb(62, 65, 70),
+                );
             }
-            self.draw_text(label, 34.0, ry + 14.0, 14.0, RgbaColor::rgb(225, 228, 231));
+            self.draw_text(
+                label,
+                32.0 * dp,
+                ry + 12.0 * dp,
+                13.5 * dp,
+                RgbaColor::rgb(228, 231, 235),
+            );
             if let Some(checked) = checkbox {
-                let cx = w - 52.0;
-                let cy = ry + 12.0;
+                let cx = w - 52.0 * dp;
+                let cy = ry + 11.0 * dp;
                 let c_color = if *checked {
                     RgbaColor::rgb(52, 199, 89)
                 } else {
-                    RgbaColor::rgb(96, 100, 105)
+                    RgbaColor::rgb(96, 100, 108)
                 };
-                self.fill_rounded_rect(cx, cy, 20.0, 20.0, 4.0, c_color);
+                self.fill_rounded_rect(cx, cy, 19.0 * dp, 19.0 * dp, 4.0 * dp, c_color);
             }
             hits.push(HitRegion {
-                x: 16.0,
+                x: 16.0 * dp,
                 y: ry,
-                w: w - 32.0,
+                w: w - 32.0 * dp,
                 h: row_h,
                 action: UiAction::Menu(*action),
             });
         }
 
         // Bottom grouped card
-        let bot_group_y = mid_y + row_h * mid_items.len() as f32 + 12.0;
+        let bot_group_y = mid_y + row_h * mid_items.len() as f32 + 12.0 * dp;
         let bot_items = [
             ("Lưu trang dạng offline", MenuAction::SaveOffline),
             ("Lưu dưới dạng PDF", MenuAction::SavePdf),
@@ -551,173 +1263,169 @@ impl Renderer {
             ("Ghim vào phần lối tắt", MenuAction::PinToShortcuts),
         ];
         self.fill_rounded_rect(
-            16.0,
+            16.0 * dp,
             bot_group_y,
-            w - 32.0,
+            w - 32.0 * dp,
             row_h * bot_items.len() as f32,
-            16.0,
-            RgbaColor::rgb(50, 53, 56),
+            16.0 * dp,
+            RgbaColor::rgb(46, 49, 54),
         );
         for (i, (label, action)) in bot_items.iter().enumerate() {
             let ry = bot_group_y + (i as f32) * row_h;
             if i > 0 {
-                self.fill_rect(28.0, ry, w - 56.0, 1.0, RgbaColor::rgb(64, 67, 70));
+                self.fill_rect(
+                    28.0 * dp,
+                    ry,
+                    w - 56.0 * dp,
+                    1.0 * dp,
+                    RgbaColor::rgb(62, 65, 70),
+                );
             }
-            self.draw_text(label, 34.0, ry + 14.0, 14.0, RgbaColor::rgb(225, 228, 231));
+            self.draw_text(
+                label,
+                32.0 * dp,
+                ry + 12.0 * dp,
+                13.5 * dp,
+                RgbaColor::rgb(228, 231, 235),
+            );
             hits.push(HitRegion {
-                x: 16.0,
+                x: 16.0 * dp,
                 y: ry,
-                w: w - 32.0,
+                w: w - 32.0 * dp,
                 h: row_h,
                 action: UiAction::Menu(*action),
             });
         }
 
-        // Bottom bar: Cài đặt | Power | Collapse
-        let footer_h = 56.0;
+        // Bottom bar: Cài đặt | Thoát | Collapse (above gesture bar)
+        let footer_h = 54.0 * dp + bottom_inset;
         let footer_y = h - footer_h;
-        self.fill_rect(0.0, footer_y, w, footer_h, RgbaColor::rgb(28, 30, 32));
-        self.fill_rect(0.0, footer_y, w, 1.0, RgbaColor::rgb(58, 61, 64));
+        self.fill_rect(0.0, footer_y, w, footer_h, RgbaColor::rgb(26, 28, 32));
+        self.fill_rect(0.0, footer_y, w, 1.0 * dp, RgbaColor::rgb(56, 59, 64));
 
         self.draw_text(
             "Cài đặt",
-            24.0,
-            footer_y + 18.0,
-            15.0,
-            RgbaColor::rgb(240, 242, 245),
+            24.0 * dp,
+            footer_y + 17.0 * dp,
+            14.5 * dp,
+            RgbaColor::rgb(242, 244, 248),
         );
         hits.push(HitRegion {
             x: 0.0,
             y: footer_y,
             w: w * 0.35,
-            h: footer_h,
+            h: 54.0 * dp,
             action: UiAction::Menu(MenuAction::OpenSettings),
         });
 
-        self.draw_text(
+        self.draw_text_centered(
             "Thoát",
-            w * 0.5 - 20.0,
-            footer_y + 18.0,
-            15.0,
-            RgbaColor::rgb(240, 242, 245),
+            w * 0.5,
+            footer_y + 17.0 * dp,
+            14.5 * dp,
+            RgbaColor::rgb(242, 244, 248),
         );
         hits.push(HitRegion {
             x: w * 0.35,
             y: footer_y,
             w: w * 0.30,
-            h: footer_h,
+            h: 54.0 * dp,
             action: UiAction::Menu(MenuAction::ExitApp),
         });
 
         self.draw_text(
             "v",
-            w - 36.0,
-            footer_y + 18.0,
-            16.0,
-            RgbaColor::rgb(240, 242, 245),
+            w - 34.0 * dp,
+            footer_y + 16.0 * dp,
+            16.0 * dp,
+            RgbaColor::rgb(242, 244, 248),
         );
         hits.push(HitRegion {
             x: w * 0.65,
             y: footer_y,
             w: w * 0.35,
-            h: footer_h,
+            h: 54.0 * dp,
             action: UiAction::Menu(MenuAction::CloseMenu),
         });
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn draw_settings_view(
         &mut self,
         state: &BrowserState,
         w: f32,
         h: f32,
+        dp: f32,
+        top_inset: f32,
+        bottom_inset: f32,
         hits: &mut Vec<HitRegion>,
     ) -> f32 {
-        self.pixmap.fill(Color::from_rgba8(24, 26, 28, 255));
+        self.pixmap.fill(Color::from_rgba8(24, 26, 30, 255));
 
-        // Header
-        let header_h = 114.0;
-        self.fill_rect(0.0, 0.0, w, header_h, RgbaColor::rgb(24, 26, 28));
-        self.draw_text("<-", 18.0, 18.0, 18.0, RgbaColor::rgb(240, 242, 245));
-        hits.push(HitRegion {
-            x: 0.0,
-            y: 0.0,
-            w: 64.0,
-            h: 52.0,
-            action: UiAction::CloseOverlay,
-        });
-        self.draw_text("Cài đặt", 62.0, 18.0, 20.0, RgbaColor::rgb(245, 247, 250));
+        let header_h = top_inset + 104.0 * dp;
+        let mut y = header_h + 10.0 * dp - state.settings_scroll_y;
 
-        // Search bar ("Tìm chế độ cài đặt")
-        self.fill_rounded_rect(16.0, 56.0, w - 32.0, 44.0, 22.0, RgbaColor::rgb(42, 45, 48));
-        let search_label = if state.settings_search_query.is_empty() {
-            "Tìm chế độ cài đặt".to_string()
-        } else {
-            state.settings_search_query.clone()
-        };
-        self.draw_text(
-            &search_label,
-            34.0,
-            70.0,
-            14.0,
-            RgbaColor::rgb(190, 195, 200),
-        );
-        hits.push(HitRegion {
-            x: 16.0,
-            y: 56.0,
-            w: w - 32.0,
-            h: 44.0,
-            action: UiAction::FocusSettingsSearch,
-        });
-
-        let mut y = header_h + 10.0 - state.settings_scroll_y;
-
-        // Google Account Sign-In Card
+        // Google Sign-In Card
         if state.settings_search_query.trim().is_empty() {
-            let card_h = 136.0;
+            let card_h = 138.0 * dp;
             if y + card_h >= header_h && y <= h {
-                self.fill_rounded_rect(16.0, y, w - 32.0, card_h, 18.0, RgbaColor::rgb(38, 41, 44));
+                self.fill_rounded_rect(
+                    16.0 * dp,
+                    y,
+                    w - 32.0 * dp,
+                    card_h,
+                    18.0 * dp,
+                    RgbaColor::rgb(38, 41, 46),
+                );
                 let title = if state.account.signed_in {
                     state.account.email.as_str()
                 } else {
                     "Đăng nhập vào FireBrowser"
                 };
-                self.draw_text(title, 32.0, y + 18.0, 16.0, RgbaColor::rgb(245, 247, 250));
+                self.draw_text(
+                    title,
+                    30.0 * dp,
+                    y + 18.0 * dp,
+                    16.0 * dp,
+                    RgbaColor::rgb(245, 247, 250),
+                );
                 self.draw_text(
                     "Đăng nhập Google để đồng bộ dấu trang, lịch sử, cài đặt.",
-                    32.0,
-                    y + 44.0,
-                    12.5,
-                    RgbaColor::rgb(176, 182, 188),
+                    30.0 * dp,
+                    y + 44.0 * dp,
+                    12.5 * dp,
+                    RgbaColor::rgb(176, 182, 190),
                 );
-                let btn_y = y + 78.0;
+                let btn_y = y + 78.0 * dp;
+                let btn_h = 42.0 * dp;
                 self.fill_rounded_rect(
-                    32.0,
+                    30.0 * dp,
                     btn_y,
-                    w - 64.0,
-                    42.0,
-                    21.0,
+                    w - 60.0 * dp,
+                    btn_h,
+                    21.0 * dp,
                     RgbaColor::rgb(78, 191, 108),
                 );
-                self.draw_text(
+                self.draw_text_centered(
                     if state.account.signed_in {
                         "Đã đăng nhập Google"
                     } else {
                         "Đăng nhập bằng Google"
                     },
-                    w * 0.5 - 82.0,
-                    btn_y + 13.0,
-                    14.0,
+                    w * 0.5,
+                    btn_y + 12.0 * dp,
+                    14.5 * dp,
                     RgbaColor::rgb(255, 255, 255),
                 );
                 hits.push(HitRegion {
-                    x: 32.0,
+                    x: 30.0 * dp,
                     y: btn_y,
-                    w: w - 64.0,
-                    h: 42.0,
+                    w: w - 60.0 * dp,
+                    h: btn_h,
                     action: UiAction::GoogleSignIn,
                 });
             }
-            y += card_h + 18.0;
+            y += card_h + 18.0 * dp;
         }
 
         // Grouped settings items
@@ -733,223 +1441,334 @@ impl Renderer {
             if sec_items.is_empty() {
                 continue;
             }
-            if y + 26.0 >= header_h && y <= h {
-                self.draw_text(sec.title(), 22.0, y, 14.0, RgbaColor::rgb(180, 186, 192));
+            if y + 26.0 * dp >= header_h && y <= h {
+                self.draw_text(
+                    sec.title(),
+                    22.0 * dp,
+                    y,
+                    13.5 * dp,
+                    RgbaColor::rgb(178, 185, 194),
+                );
             }
-            y += 28.0;
+            y += 26.0 * dp;
 
-            let row_h = 56.0;
+            let row_h = 56.0 * dp;
             let group_h = row_h * sec_items.len() as f32;
             if y + group_h >= header_h && y <= h {
                 self.fill_rounded_rect(
-                    16.0,
+                    16.0 * dp,
                     y,
-                    w - 32.0,
+                    w - 32.0 * dp,
                     group_h,
-                    16.0,
-                    RgbaColor::rgb(38, 41, 44),
+                    16.0 * dp,
+                    RgbaColor::rgb(38, 41, 46),
                 );
             }
             for (idx, item) in sec_items.iter().enumerate() {
                 let ry = y + (idx as f32) * row_h;
                 if ry + row_h >= header_h && ry <= h {
                     if idx > 0 {
-                        self.fill_rect(28.0, ry, w - 56.0, 1.0, RgbaColor::rgb(52, 55, 58));
+                        self.fill_rect(
+                            28.0 * dp,
+                            ry,
+                            w - 56.0 * dp,
+                            1.0 * dp,
+                            RgbaColor::rgb(52, 55, 60),
+                        );
                     }
                     self.draw_text(
                         item.title,
-                        34.0,
-                        ry + 12.0,
-                        14.5,
-                        RgbaColor::rgb(238, 240, 242),
+                        32.0 * dp,
+                        ry + 11.0 * dp,
+                        14.5 * dp,
+                        RgbaColor::rgb(240, 242, 246),
                     );
                     if let Some(ref sub) = item.subtitle {
-                        self.draw_text(sub, 34.0, ry + 33.0, 12.0, RgbaColor::rgb(154, 160, 166));
+                        self.draw_text(
+                            sub,
+                            32.0 * dp,
+                            ry + 33.0 * dp,
+                            12.0 * dp,
+                            RgbaColor::rgb(154, 160, 168),
+                        );
                     }
                     hits.push(HitRegion {
-                        x: 16.0,
+                        x: 16.0 * dp,
                         y: ry,
-                        w: w - 32.0,
+                        w: w - 32.0 * dp,
                         h: row_h,
                         action: UiAction::SettingsItem(item.id),
                     });
                 }
             }
-            y += group_h + 20.0;
+            y += group_h + 20.0 * dp;
         }
 
-        y + state.settings_scroll_y
+        // Sticky Header drawn on top so scrolling never bleeds over header
+        self.fill_rect(0.0, 0.0, w, header_h, RgbaColor::rgb(24, 26, 30));
+        self.draw_text(
+            "<-",
+            18.0 * dp,
+            top_inset + 12.0 * dp,
+            19.0 * dp,
+            RgbaColor::rgb(242, 244, 248),
+        );
+        hits.push(HitRegion {
+            x: 0.0,
+            y: top_inset,
+            w: 64.0 * dp,
+            h: 48.0 * dp,
+            action: UiAction::CloseOverlay,
+        });
+        self.draw_text(
+            "Cài đặt",
+            60.0 * dp,
+            top_inset + 12.0 * dp,
+            20.0 * dp,
+            RgbaColor::rgb(245, 247, 250),
+        );
+
+        let search_y = top_inset + 52.0 * dp;
+        let search_h = 42.0 * dp;
+        self.fill_rounded_rect(
+            16.0 * dp,
+            search_y,
+            w - 32.0 * dp,
+            search_h,
+            21.0 * dp,
+            RgbaColor::rgb(42, 45, 50),
+        );
+        let search_label = if state.settings_search_query.is_empty() {
+            "Tìm chế độ cài đặt".to_string()
+        } else {
+            state.settings_search_query.clone()
+        };
+        self.draw_text(
+            &search_label,
+            34.0 * dp,
+            search_y + 12.0 * dp,
+            14.0 * dp,
+            RgbaColor::rgb(190, 196, 204),
+        );
+        hits.push(HitRegion {
+            x: 16.0 * dp,
+            y: search_y,
+            w: w - 32.0 * dp,
+            h: search_h,
+            action: UiAction::FocusSettingsSearch,
+        });
+
+        y + state.settings_scroll_y + bottom_inset
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn draw_list_screen(
         &mut self,
         title: &str,
         entries: &[(String, String)],
         w: f32,
         h: f32,
+        dp: f32,
+        top_inset: f32,
+        theme: &Theme,
         hits: &mut Vec<HitRegion>,
     ) {
-        self.pixmap.fill(Color::from_rgba8(24, 26, 28, 255));
-        self.draw_text("<-", 18.0, 18.0, 18.0, RgbaColor::rgb(240, 242, 245));
+        self.draw_text(
+            "<-",
+            18.0 * dp,
+            top_inset + 12.0 * dp,
+            19.0 * dp,
+            theme.text_primary,
+        );
         hits.push(HitRegion {
             x: 0.0,
-            y: 0.0,
-            w: 64.0,
-            h: 52.0,
+            y: top_inset,
+            w: 64.0 * dp,
+            h: 48.0 * dp,
             action: UiAction::CloseOverlay,
         });
-        self.draw_text(title, 62.0, 18.0, 20.0, RgbaColor::rgb(245, 247, 250));
+        self.draw_text(
+            title,
+            60.0 * dp,
+            top_inset + 12.0 * dp,
+            20.0 * dp,
+            theme.text_primary,
+        );
 
         if entries.is_empty() {
             self.draw_text(
                 "Chưa có dữ liệu.",
-                24.0,
-                82.0,
-                15.0,
-                RgbaColor::rgb(160, 166, 172),
+                24.0 * dp,
+                top_inset + 76.0 * dp,
+                15.0 * dp,
+                theme.text_secondary,
             );
             return;
         }
 
-        let mut y = 68.0;
+        let mut y = top_inset + 64.0 * dp;
         for (name, detail) in entries.iter().take(12) {
-            if y + 58.0 > h {
+            if y + 60.0 * dp > h {
                 break;
             }
-            self.fill_rounded_rect(16.0, y, w - 32.0, 54.0, 12.0, RgbaColor::rgb(38, 41, 44));
-            self.draw_text(
-                &truncate_chars(name, 34),
-                28.0,
-                y + 10.0,
-                14.0,
-                RgbaColor::rgb(240, 242, 245),
+            self.fill_rounded_rect(
+                16.0 * dp,
+                y,
+                w - 32.0 * dp,
+                56.0 * dp,
+                14.0 * dp,
+                theme.card,
             );
             self.draw_text(
-                &truncate_chars(detail, 42),
-                28.0,
-                y + 30.0,
-                11.5,
-                RgbaColor::rgb(154, 160, 166),
+                &truncate_chars(name, 32),
+                28.0 * dp,
+                y + 10.0 * dp,
+                14.5 * dp,
+                theme.text_primary,
+            );
+            self.draw_text(
+                &truncate_chars(detail, 40),
+                28.0 * dp,
+                y + 32.0 * dp,
+                12.0 * dp,
+                theme.text_secondary,
             );
             if detail.starts_with("http") {
                 hits.push(HitRegion {
-                    x: 16.0,
+                    x: 16.0 * dp,
                     y,
-                    w: w - 32.0,
-                    h: 54.0,
+                    w: w - 32.0 * dp,
+                    h: 56.0 * dp,
                     action: UiAction::OpenUrl(detail.clone()),
                 });
             }
-            y += 62.0;
+            y += 64.0 * dp;
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn draw_tab_switcher(
         &mut self,
         state: &BrowserState,
         w: f32,
         h: f32,
+        dp: f32,
+        top_inset: f32,
+        bottom_inset: f32,
+        theme: &Theme,
         hits: &mut Vec<HitRegion>,
     ) {
-        self.pixmap.fill(Color::from_rgba8(24, 26, 28, 255));
-        self.draw_text("<-", 18.0, 18.0, 18.0, RgbaColor::rgb(240, 242, 245));
+        self.draw_text(
+            "<-",
+            18.0 * dp,
+            top_inset + 12.0 * dp,
+            19.0 * dp,
+            theme.text_primary,
+        );
         hits.push(HitRegion {
             x: 0.0,
-            y: 0.0,
-            w: 64.0,
-            h: 52.0,
+            y: top_inset,
+            w: 64.0 * dp,
+            h: 48.0 * dp,
             action: UiAction::CloseOverlay,
         });
         self.draw_text(
             &format!("Thẻ đang mở ({})", state.tabs.len()),
-            62.0,
-            18.0,
-            19.0,
-            RgbaColor::rgb(245, 247, 250),
+            60.0 * dp,
+            top_inset + 12.0 * dp,
+            19.0 * dp,
+            theme.text_primary,
         );
 
-        let mut y = 68.0;
+        let mut y = top_inset + 64.0 * dp;
+        let footer_top = h - bottom_inset - 66.0 * dp;
         for (idx, tab) in state.tabs.iter().enumerate() {
-            if y + 60.0 > h - 72.0 {
+            if y + 60.0 * dp > footer_top {
                 break;
             }
             let bg = if idx == state.active_tab {
-                RgbaColor::rgb(46, 82, 58)
+                theme.accent_soft
             } else {
-                RgbaColor::rgb(40, 43, 46)
+                theme.card
             };
-            self.fill_rounded_rect(16.0, y, w - 32.0, 54.0, 14.0, bg);
+            self.fill_rounded_rect(16.0 * dp, y, w - 32.0 * dp, 56.0 * dp, 14.0 * dp, bg);
             let prefix = if tab.incognito { "[Ẩn danh] " } else { "" };
             self.draw_text(
-                &truncate_chars(&format!("{prefix}{}", tab.title), 30),
-                28.0,
-                y + 10.0,
-                14.0,
-                RgbaColor::rgb(245, 247, 250),
+                &truncate_chars(&format!("{prefix}{}", tab.title), 28),
+                28.0 * dp,
+                y + 10.0 * dp,
+                14.5 * dp,
+                theme.text_primary,
             );
             self.draw_text(
-                &truncate_chars(&tab.url, 36),
-                28.0,
-                y + 30.0,
-                11.5,
-                RgbaColor::rgb(176, 182, 188),
+                &truncate_chars(&tab.url, 34),
+                28.0 * dp,
+                y + 32.0 * dp,
+                12.0 * dp,
+                theme.text_secondary,
             );
             hits.push(HitRegion {
-                x: 16.0,
+                x: 16.0 * dp,
                 y,
-                w: w - 82.0,
-                h: 54.0,
+                w: w - 82.0 * dp,
+                h: 56.0 * dp,
                 action: UiAction::SelectTab(idx),
             });
-            self.draw_text("X", w - 44.0, y + 18.0, 15.0, RgbaColor::rgb(234, 90, 80));
+            self.draw_text(
+                "X",
+                w - 42.0 * dp,
+                y + 18.0 * dp,
+                15.0 * dp,
+                RgbaColor::rgb(234, 84, 72),
+            );
             hits.push(HitRegion {
-                x: w - 62.0,
+                x: w - 62.0 * dp,
                 y,
-                w: 46.0,
-                h: 54.0,
+                w: 46.0 * dp,
+                h: 56.0 * dp,
                 action: UiAction::CloseTab(idx),
             });
-            y += 62.0;
+            y += 64.0 * dp;
         }
 
-        let by = h - 62.0;
-        let half = (w - 44.0) * 0.5;
-        self.fill_rounded_rect(16.0, by, half, 46.0, 14.0, RgbaColor::rgb(52, 168, 83));
-        self.draw_text(
+        let by = h - bottom_inset - 56.0 * dp;
+        let half = (w - 44.0 * dp) * 0.5;
+        self.fill_rounded_rect(16.0 * dp, by, half, 46.0 * dp, 23.0 * dp, theme.accent);
+        self.draw_text_centered(
             "+ Thẻ mới",
-            36.0,
-            by + 15.0,
-            14.0,
+            16.0 * dp + half * 0.5,
+            by + 14.0 * dp,
+            14.5 * dp,
             RgbaColor::rgb(255, 255, 255),
         );
         hits.push(HitRegion {
-            x: 16.0,
+            x: 16.0 * dp,
             y: by,
             w: half,
-            h: 46.0,
+            h: 46.0 * dp,
             action: UiAction::NewTab(false),
         });
 
         self.fill_rounded_rect(
-            28.0 + half,
+            28.0 * dp + half,
             by,
             half,
-            46.0,
-            14.0,
-            RgbaColor::rgb(64, 68, 74),
+            46.0 * dp,
+            23.0 * dp,
+            theme.surface_alt,
         );
-        self.draw_text(
+        self.draw_text_centered(
             "+ Ẩn danh",
-            48.0 + half,
-            by + 15.0,
-            14.0,
-            RgbaColor::rgb(255, 255, 255),
+            28.0 * dp + half * 1.5,
+            by + 14.0 * dp,
+            14.5 * dp,
+            theme.text_primary,
         );
         hits.push(HitRegion {
-            x: 28.0 + half,
+            x: 28.0 * dp + half,
             y: by,
             w: half,
-            h: 46.0,
+            h: 46.0 * dp,
             action: UiAction::NewTab(true),
         });
     }
@@ -959,65 +1778,190 @@ impl Renderer {
         state: &BrowserState,
         w: f32,
         _h: f32,
+        dp: f32,
+        top_inset: f32,
         hits: &mut Vec<HitRegion>,
     ) {
-        self.pixmap.fill(Color::from_rgba8(18, 20, 22, 255));
-        self.draw_text(
+        self.pixmap.fill(Color::from_rgba8(18, 20, 24, 255));
+        let cx = w * 0.5;
+        self.draw_flame_logo(cx, top_inset + 64.0 * dp, 26.0 * dp);
+        self.draw_text_centered(
             "Khóa trình duyệt FireBrowser",
-            36.0,
-            80.0,
-            20.0,
+            cx,
+            top_inset + 106.0 * dp,
+            19.0 * dp,
             RgbaColor::rgb(245, 247, 250),
         );
         let masked: String = "*".repeat(state.lock_pin_input.len());
-        self.draw_text(
+        self.draw_text_centered(
             &format!("PIN: {masked}"),
-            36.0,
-            120.0,
-            18.0,
+            cx,
+            top_inset + 144.0 * dp,
+            18.0 * dp,
             RgbaColor::rgb(78, 191, 108),
         );
 
         let keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+        let pad_w = 74.0 * dp;
+        let pad_h = 56.0 * dp;
+        let gap = 16.0 * dp;
+        let start_x = cx - (pad_w * 3.0 + gap * 2.0) * 0.5;
+        let start_y = top_inset + 196.0 * dp;
+
         for (i, digit) in keys.iter().enumerate() {
             let col = (i % 3) as f32;
             let row = (i / 3) as f32;
-            let kx = 48.0 + col * 90.0;
-            let ky = 180.0 + row * 72.0;
-            self.fill_rounded_rect(kx, ky, 72.0, 56.0, 14.0, RgbaColor::rgb(44, 48, 52));
-            self.draw_text(
+            let kx = start_x + col * (pad_w + gap);
+            let ky = start_y + row * (pad_h + gap);
+            self.fill_rounded_rect(kx, ky, pad_w, pad_h, 16.0 * dp, RgbaColor::rgb(44, 48, 54));
+            self.draw_text_centered(
                 &digit.to_string(),
-                kx + 30.0,
-                ky + 18.0,
-                18.0,
+                kx + pad_w * 0.5,
+                ky + 17.0 * dp,
+                19.0 * dp,
                 RgbaColor::rgb(255, 255, 255),
             );
             hits.push(HitRegion {
                 x: kx,
                 y: ky,
-                w: 72.0,
-                h: 56.0,
+                w: pad_w,
+                h: pad_h,
                 action: UiAction::UnlockPinDigit(*digit),
             });
         }
-        let cx = 48.0 + 90.0;
-        let cy = 180.0 + 3.0 * 72.0;
-        self.fill_rounded_rect(cx, cy, 162.0, 56.0, 14.0, RgbaColor::rgb(120, 48, 48));
-        self.draw_text(
+        let cx_btn = start_x + (pad_w + gap);
+        let cy_btn = start_y + 3.0 * (pad_h + gap);
+        let cw_btn = pad_w * 2.0 + gap;
+        self.fill_rounded_rect(
+            cx_btn,
+            cy_btn,
+            cw_btn,
+            pad_h,
+            16.0 * dp,
+            RgbaColor::rgb(138, 46, 46),
+        );
+        self.draw_text_centered(
             "Xóa PIN",
-            cx + 44.0,
-            cy + 18.0,
-            16.0,
+            cx_btn + cw_btn * 0.5,
+            cy_btn + 17.0 * dp,
+            16.0 * dp,
             RgbaColor::rgb(255, 255, 255),
         );
         hits.push(HitRegion {
-            x: cx,
-            y: cy,
-            w: 162.0,
-            h: 56.0,
+            x: cx_btn,
+            y: cy_btn,
+            w: cw_btn,
+            h: pad_h,
             action: UiAction::UnlockPinClear,
         });
-        let _ = w;
+    }
+
+    fn draw_flame_logo(&mut self, cx: f32, cy: f32, r: f32) {
+        // Outer ember flame
+        let mut outer = PathBuilder::new();
+        outer.move_to(cx, cy - r);
+        outer.cubic_to(
+            cx - r * 0.9,
+            cy - r * 0.15,
+            cx - r * 0.95,
+            cy + r * 0.85,
+            cx,
+            cy + r,
+        );
+        outer.cubic_to(
+            cx + r * 0.95,
+            cy + r * 0.85,
+            cx + r * 0.9,
+            cy - r * 0.15,
+            cx,
+            cy - r,
+        );
+        outer.close();
+        if let Some(path) = outer.finish() {
+            let mut paint = Paint::default();
+            paint.set_color_rgba8(244, 92, 36, 255);
+            paint.anti_alias = true;
+            self.pixmap.fill_path(
+                &path,
+                &paint,
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
+        }
+
+        // Inner golden flame core
+        let ir = r * 0.55;
+        let iy = cy + r * 0.2;
+        let mut inner = PathBuilder::new();
+        inner.move_to(cx, iy - ir);
+        inner.cubic_to(
+            cx - ir * 0.85,
+            iy - ir * 0.1,
+            cx - ir * 0.85,
+            iy + ir * 0.8,
+            cx,
+            iy + ir,
+        );
+        inner.cubic_to(
+            cx + ir * 0.85,
+            iy + ir * 0.8,
+            cx + ir * 0.85,
+            iy - ir * 0.1,
+            cx,
+            iy - ir,
+        );
+        inner.close();
+        if let Some(path) = inner.finish() {
+            let mut paint = Paint::default();
+            paint.set_color_rgba8(255, 193, 46, 255);
+            paint.anti_alias = true;
+            self.pixmap.fill_path(
+                &path,
+                &paint,
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
+        }
+    }
+
+    fn draw_shield_icon(&mut self, cx: f32, cy: f32, r: f32, color: RgbaColor) {
+        let mut pb = PathBuilder::new();
+        pb.move_to(cx, cy - r);
+        pb.line_to(cx + r * 0.82, cy - r * 0.62);
+        pb.line_to(cx + r * 0.72, cy + r * 0.25);
+        pb.quad_to(cx + r * 0.45, cy + r * 0.78, cx, cy + r);
+        pb.quad_to(cx - r * 0.45, cy + r * 0.78, cx - r * 0.72, cy + r * 0.25);
+        pb.line_to(cx - r * 0.82, cy - r * 0.62);
+        pb.close();
+        if let Some(path) = pb.finish() {
+            let mut paint = Paint::default();
+            paint.set_color_rgba8(color.r, color.g, color.b, color.a);
+            paint.anti_alias = true;
+            self.pixmap.fill_path(
+                &path,
+                &paint,
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
+        }
+    }
+
+    fn fill_circle(&mut self, cx: f32, cy: f32, r: f32, color: RgbaColor) {
+        if let Some(path) = PathBuilder::from_circle(cx, cy, r.max(0.5)) {
+            let mut paint = Paint::default();
+            paint.set_color_rgba8(color.r, color.g, color.b, color.a);
+            paint.anti_alias = true;
+            self.pixmap.fill_path(
+                &path,
+                &paint,
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
+        }
     }
 
     fn fill_rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: RgbaColor) {
@@ -1031,20 +1975,7 @@ impl Renderer {
     }
 
     fn fill_rounded_rect(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, color: RgbaColor) {
-        let r = r.min(w * 0.5).min(h * 0.5).max(0.0);
-        let mut pb = PathBuilder::new();
-        pb.move_to(x + r, y);
-        pb.line_to(x + w - r, y);
-        pb.quad_to(x + w, y, x + w, y + r);
-        pb.line_to(x + w, y + h - r);
-        pb.quad_to(x + w, y + h, x + w - r, y + h);
-        pb.line_to(x + r, y + h);
-        pb.quad_to(x, y + h, x, y + h - r);
-        pb.line_to(x, y + r);
-        pb.quad_to(x, y, x + r, y);
-        pb.close();
-
-        if let Some(path) = pb.finish() {
+        if let Some(path) = rounded_rect_path(x, y, w, h, r) {
             let mut paint = Paint::default();
             paint.set_color_rgba8(color.r, color.g, color.b, color.a);
             paint.anti_alias = true;
@@ -1056,6 +1987,44 @@ impl Renderer {
                 None,
             );
         }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn stroke_rounded_rect(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        r: f32,
+        width: f32,
+        color: RgbaColor,
+    ) {
+        if let Some(path) = rounded_rect_path(x, y, w, h, r) {
+            let mut paint = Paint::default();
+            paint.set_color_rgba8(color.r, color.g, color.b, color.a);
+            paint.anti_alias = true;
+            let stroke = Stroke {
+                width,
+                ..Stroke::default()
+            };
+            self.pixmap
+                .stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+        }
+    }
+
+    fn measure_text_width(&self, text: &str, px: f32) -> f32 {
+        let Some(ref font) = self.font else {
+            return text.chars().count() as f32 * px * 0.52;
+        };
+        text.chars()
+            .map(|ch| font.metrics(ch, px).advance_width)
+            .sum()
+    }
+
+    fn draw_text_centered(&mut self, text: &str, cx: f32, y: f32, px: f32, color: RgbaColor) {
+        let tw = self.measure_text_width(text, px);
+        self.draw_text(text, cx - tw * 0.5, y, px, color);
     }
 
     fn draw_text(&mut self, text: &str, x: f32, y: f32, px: f32, color: RgbaColor) {
@@ -1104,6 +2073,22 @@ impl Renderer {
     }
 }
 
+fn rounded_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
+    let r = r.min(w * 0.5).min(h * 0.5).max(0.0);
+    let mut pb = PathBuilder::new();
+    pb.move_to(x + r, y);
+    pb.line_to(x + w - r, y);
+    pb.quad_to(x + w, y, x + w, y + r);
+    pb.line_to(x + w, y + h - r);
+    pb.quad_to(x + w, y + h, x + w - r, y + h);
+    pb.line_to(x + r, y + h);
+    pb.quad_to(x, y + h, x, y + h - r);
+    pb.line_to(x, y + r);
+    pb.quad_to(x, y, x + r, y);
+    pb.close();
+    pb.finish()
+}
+
 fn load_system_font() -> Option<Font> {
     let candidates = [
         "/system/fonts/Roboto-Regular.ttf",
@@ -1136,20 +2121,40 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renders_browser_menu_and_settings_frames_with_hit_regions() {
-        let dir = std::env::temp_dir().join("firebrowser_test_render");
-        let mut state = BrowserState::new(dir);
-        let mut renderer = Renderer::new(360, 780);
+    fn renders_onboarding_home_menu_and_settings_with_dpi_scaling() {
+        let dir = std::env::temp_dir().join("firebrowser_test_render_v2");
+        let _ = fs::remove_dir_all(&dir);
+        let mut state = BrowserState::new(dir.clone());
+        let mut renderer = Renderer::new(1080, 2400);
 
-        let browser_frame = renderer.render(&state);
-        assert!(browser_frame
+        // Starts in OnboardingWelcome
+        let welcome_frame = renderer.render(&state);
+        assert!(welcome_frame
+            .hit_regions
+            .iter()
+            .any(|h| h.action == UiAction::OnboardingNext));
+
+        state.active_view = ActiveView::OnboardingPrivacy;
+        let privacy_frame = renderer.render(&state);
+        assert!(privacy_frame
+            .hit_regions
+            .iter()
+            .any(|h| h.action == UiAction::OnboardingFinish));
+
+        state.complete_onboarding();
+        let home_frame = renderer.render(&state);
+        assert!(home_frame
             .hit_regions
             .iter()
             .any(|h| h.action == UiAction::ToggleAdBlock));
-        assert!(browser_frame
+        assert!(home_frame
             .hit_regions
             .iter()
             .any(|h| h.action == UiAction::CycleSearchEngine));
+        assert!(home_frame
+            .hit_regions
+            .iter()
+            .any(|h| h.action == UiAction::AddQuickShortcut));
 
         state.active_view = ActiveView::MenuSheet;
         let menu_frame = renderer.render(&state);
@@ -1164,5 +2169,6 @@ mod tests {
             .hit_regions
             .iter()
             .any(|h| h.action == UiAction::GoogleSignIn));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

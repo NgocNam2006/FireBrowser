@@ -75,6 +75,7 @@ impl Default for GoogleAccount {
 pub struct BrowserSettings {
     pub search_engine: SearchEngine,
     pub dark_mode: bool,
+    pub onboarding_completed: bool,
     pub font_scale: f32,
     pub news_feed_enabled: bool,
     pub language: String,
@@ -98,7 +99,8 @@ impl Default for BrowserSettings {
     fn default() -> Self {
         Self {
             search_engine: SearchEngine::Google,
-            dark_mode: true,
+            dark_mode: false,
+            onboarding_completed: false,
             font_scale: 1.0,
             news_feed_enabled: true,
             language: "Tiếng Việt".to_string(),
@@ -171,6 +173,8 @@ pub struct SavedAddress {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActiveView {
+    OnboardingWelcome,
+    OnboardingPrivacy,
     Browser,
     MenuSheet,
     Settings,
@@ -417,6 +421,8 @@ impl BrowserState {
         if state.settings.browser_lock_enabled {
             state.locked = true;
             state.active_view = ActiveView::LockScreen;
+        } else if !state.settings.onboarding_completed {
+            state.active_view = ActiveView::OnboardingWelcome;
         }
         state
     }
@@ -628,6 +634,23 @@ impl BrowserState {
             "Chặn quảng cáo: Đang tắt".to_string()
         });
         self.save_persisted();
+    }
+
+    pub fn complete_onboarding(&mut self) {
+        self.settings.onboarding_completed = true;
+        self.active_view = ActiveView::Browser;
+        self.save_persisted();
+    }
+
+    pub fn add_quick_shortcut(&mut self, title: &str, url: &str) {
+        if !self.shortcuts.iter().any(|s| s.url == url) {
+            self.shortcuts.push(ShortcutEntry {
+                title: title.to_string(),
+                url: url.to_string(),
+            });
+            self.status_banner = Some(format!("Đã thêm lối tắt: {title}"));
+            self.save_persisted();
+        }
     }
 
     pub fn start_google_sign_in(&mut self) {

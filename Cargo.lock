@@ -266,7 +266,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "fire-app"
-version = "0.0.1-beta.1"
+version = "0.0.2-beta.1"
 dependencies = [
  "android-activity",
  "android_logger",
@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "fire-core"
-version = "0.0.1-beta.1"
+version = "0.0.2-beta.1"
 dependencies = [
  "fire-dom",
  "fire-net",
@@ -290,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "fire-dom"
-version = "0.0.1-beta.1"
+version = "0.0.2-beta.1"
 dependencies = [
  "html5ever",
  "markup5ever_rcdom",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "fire-net"
-version = "0.0.1-beta.1"
+version = "0.0.2-beta.1"
 dependencies = [
  "base64",
  "rand",
@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "fire-render"
-version = "0.0.1-beta.1"
+version = "0.0.2-beta.1"
 dependencies = [
  "fire-core",
  "fire-dom",
@@ -323,7 +323,7 @@ dependencies = [
 
 [[package]]
 name = "fire-style"
-version = "0.0.1-beta.1"
+version = "0.0.2-beta.1"
 dependencies = [
  "cssparser",
  "fire-dom",

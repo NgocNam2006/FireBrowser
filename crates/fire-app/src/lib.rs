@@ -39,6 +39,16 @@ impl FireBrowserApp {
 
         let mut want_keyboard = false;
         match action {
+            UiAction::OnboardingNext => {
+                self.state.active_view = ActiveView::OnboardingPrivacy;
+            }
+            UiAction::OnboardingFinish => {
+                self.state.complete_onboarding();
+            }
+            UiAction::SelectSearchEngine(engine) => {
+                self.state.settings.search_engine = engine;
+                self.state.save_persisted();
+            }
             UiAction::ToggleAdBlock => self.state.toggle_adblock(),
             UiAction::CycleSearchEngine => {
                 self.state.settings.search_engine = self.state.settings.search_engine.next();
@@ -55,9 +65,16 @@ impl FireBrowserApp {
                 self.state.active_view = ActiveView::Browser;
             }
             UiAction::Back => self.state.go_back(),
+            UiAction::Forward => self.state.go_forward(),
+            UiAction::Reload => self.state.reload(),
+            UiAction::GoHome => self.state.navigate("fire://newtab"),
             UiAction::OpenUrl(url) => {
                 self.state.active_view = ActiveView::Browser;
                 self.state.navigate(&url);
+            }
+            UiAction::AddQuickShortcut => {
+                self.state
+                    .add_quick_shortcut("Wikipedia", "https://vi.wikipedia.org");
             }
             UiAction::Menu(m) => self.state.execute_menu_action(m),
             UiAction::SettingsItem(id) => self.state.activate_settings_item(id),
@@ -106,8 +123,9 @@ impl FireBrowserApp {
                     (self.state.settings_scroll_y - dy).clamp(0.0, max_scroll);
             }
             ActiveView::MenuSheet => {
+                let max_strip = 560.0 * self.renderer.dp_scale();
                 self.state.menu_strip_scroll_x =
-                    (self.state.menu_strip_scroll_x - dx).clamp(0.0, 560.0);
+                    (self.state.menu_strip_scroll_x - dx).clamp(0.0, max_strip);
             }
             _ => {}
         }
@@ -368,7 +386,8 @@ mod tests {
     fn app_handles_adblock_toggle_and_menu_navigation() {
         let dir = std::env::temp_dir().join("firebrowser_test_app");
         let _ = std::fs::remove_dir_all(&dir);
-        let mut app = FireBrowserApp::new(dir.clone(), 360, 780);
+        let mut app = FireBrowserApp::new(dir.clone(), 1080, 2400);
+        app.state.complete_onboarding();
         app.redraw();
 
         assert!(app.state.adblock.enabled);
