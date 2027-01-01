@@ -1,0 +1,13 @@
+[package]
+name = "fire-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+fire-dom.workspace = true
+fire-net.workspace = true
+fire-style.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true

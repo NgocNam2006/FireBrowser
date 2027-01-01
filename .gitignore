@@ -1,0 +1,29 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
+
+# Android / Build outputs
+*.apk
+*.aab
+*.idsig
+*.so
+/build/
+/dist/
+
+# Sensitive signing & secret files (NEVER commit)
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+secrets/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

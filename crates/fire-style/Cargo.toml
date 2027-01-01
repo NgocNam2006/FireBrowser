@@ -1,0 +1,11 @@
+[package]
+name = "fire-style"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cssparser.workspace = true
+fire-dom.workspace = true
+serde.workspace = true
+taffy.workspace = true

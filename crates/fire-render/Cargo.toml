@@ -1,0 +1,12 @@
+[package]
+name = "fire-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+fire-core.workspace = true
+fire-dom.workspace = true
+fire-style.workspace = true
+fontdue.workspace = true
+tiny-skia.workspace = true

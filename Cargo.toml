@@ -1,0 +1,47 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/fire-net",
+    "crates/fire-dom",
+    "crates/fire-style",
+    "crates/fire-core",
+    "crates/fire-render",
+    "crates/fire-app",
+]
+
+[workspace.package]
+version = "0.0.1-beta.1"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+url = "2.5"
+ureq = { version = "2.12", default-features = false, features = ["tls", "gzip"] }
+html5ever = "0.27"
+markup5ever_rcdom = "0.3"
+cssparser = "0.34"
+taffy = "0.7"
+tiny-skia = "0.11"
+fontdue = "0.9"
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.8"
+log = "0.4"
+android-activity = { version = "0.6", features = ["native-activity"] }
+android_logger = "0.14"
+ndk = "0.9"
+
+fire-net = { path = "crates/fire-net" }
+fire-dom = { path = "crates/fire-dom" }
+fire-style = { path = "crates/fire-style" }
+fire-core = { path = "crates/fire-core" }
+fire-render = { path = "crates/fire-render" }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"

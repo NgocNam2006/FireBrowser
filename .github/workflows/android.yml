@@ -1,0 +1,135 @@
+name: Build FireBrowser Android (100% Rust)
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    name: Format, Clippy & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run unit tests
+        run: cargo test --workspace
+
+  build-android:
+    name: Build Signed Android APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build libfire_browser.so (100% Rust)
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          mkdir -p build/apk_stage/lib/arm64-v8a
+          cargo ndk -t arm64-v8a -p 24 -o build/apk_stage/lib build -p fire-app --release
+
+      - name: Package & Align APK (NativeActivity, 0% Kotlin/Java)
+        run: |
+          BUILD_TOOLS="$(ls -d "${ANDROID_SDK_ROOT}/build-tools"/* | sort -V | tail -n 1)"
+          PLATFORM_JAR="$(ls -d "${ANDROID_SDK_ROOT}/platforms"/android-* | sort -V | tail -n 1)/android.jar"
+
+          mkdir -p build/res_compiled build/out
+          "${BUILD_TOOLS}/aapt2" compile --dir android/res -o build/res_compiled/res.zip
+          "${BUILD_TOOLS}/aapt2" link \
+            -o build/out/unsigned.apk \
+            -I "${PLATFORM_JAR}" \
+            --manifest android/AndroidManifest.xml \
+            build/res_compiled/res.zip
+
+          (cd build/apk_stage && zip -u -r ../out/unsigned.apk lib)
+          "${BUILD_TOOLS}/zipalign" -f -p 4 build/out/unsigned.apk build/out/aligned.apk
+
+      - name: Sign APK with Keystore Secret
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          BUILD_TOOLS="$(ls -d "${ANDROID_SDK_ROOT}/build-tools"/* | sort -V | tail -n 1)"
+          KEYSTORE_PATH="build/release.keystore"
+
+          if [ -n "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
+            KS_PASS="${ANDROID_KEYSTORE_PASSWORD}"
+            KEY_ALIAS="${ANDROID_KEY_ALIAS}"
+            KEY_PASS="${ANDROID_KEY_PASSWORD}"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set; generating ephemeral signing keystore for CI artifact."
+            KS_PASS="firebrowser-ci-ephemeral"
+            KEY_ALIAS="firebrowser"
+            KEY_PASS="firebrowser-ci-ephemeral"
+            keytool -genkeypair -v \
+              -keystore "${KEYSTORE_PATH}" \
+              -storetype PKCS12 \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -alias "${KEY_ALIAS}" \
+              -storepass "${KS_PASS}" \
+              -keypass "${KEY_PASS}" \
+              -dname "CN=FireBrowser, OU=OpenSource, O=FireBrowser, L=VN, S=VN, C=VN"
+          fi
+
+          APK_NAME="FireBrowser-v0.0.1-beta-arm64-v8a.apk"
+          "${BUILD_TOOLS}/apksigner" sign \
+            --ks "${KEYSTORE_PATH}" \
+            --ks-pass "pass:${KS_PASS}" \
+            --ks-key-alias "${KEY_ALIAS}" \
+            --key-pass "pass:${KEY_PASS}" \
+            --out "build/out/${APK_NAME}" \
+            build/out/aligned.apk
+
+          "${BUILD_TOOLS}/apksigner" verify --verbose "build/out/${APK_NAME}"
+          rm -f "${KEYSTORE_PATH}"
+
+          (cd build/out && sha256sum "${APK_NAME}" > SHA256SUMS.txt)
+
+      - name: Upload Signed APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FireBrowser-v0.0.1-beta-apk
+          path: |
+            build/out/FireBrowser-v0.0.1-beta-arm64-v8a.apk
+            build/out/SHA256SUMS.txt
+
+      - name: Publish GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          files: |
+            build/out/FireBrowser-v0.0.1-beta-arm64-v8a.apk
+            build/out/SHA256SUMS.txt
