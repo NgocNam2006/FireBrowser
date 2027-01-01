@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FireBrowser — Trình duyệt Rust mã nguồn mở cho Android</title>
+  <meta name="description" content="FireBrowser là trình duyệt web mã nguồn mở cho Android với nhân Rust độc lập, giao diện Neo-Tokyo Cyber, thuần Tiếng Việt, hỗ trợ tiện ích Chrome, dịch Google và cập nhật OTA." />
+  <link rel="icon" type="image/jpeg" href="./icon.jpg" />
+  <style>
+    :root {
+      --bg: #080912;
+      --bg-elev: #101324;
+      --bg-card: rgba(18, 22, 42, 0.84);
+      --border: rgba(0, 240, 255, 0.22);
+      --border-soft: rgba(255, 255, 255, 0.08);
+      --text: #eef3ff;
+      --muted: #9aa7c7;
+      --accent: #ff2a85;
+      --accent-2: #00f0ff;
+      --accent-glow: rgba(255, 42, 133, 0.32);
+      --cyan-glow: rgba(0, 240, 255, 0.22);
+      --ok: #29e39a;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      --radius: 18px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f6f1fa;
+      --bg-elev: #ffffff;
+      --bg-card: rgba(255, 255, 255, 0.9);
+      --border: rgba(214, 0, 108, 0.22);
+      --border-soft: rgba(24, 16, 48, 0.08);
+      --text: #181326;
+      --muted: #585070;
+      --accent: #d6006c;
+      --accent-2: #007ea7;
+      --accent-glow: rgba(214, 0, 108, 0.22);
+      --cyan-glow: rgba(0, 126, 167, 0.16);
+      --ok: #0a8f5c;
+      --shadow: 0 16px 40px rgba(24, 16, 48, 0.10);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(600px circle at 12% 8%, var(--accent-glow), transparent 60%),
+        radial-gradient(650px circle at 88% 14%, var(--cyan-glow), transparent 62%);
+    }
+
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: color-mix(in srgb, var(--bg) 78%, transparent);
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 68px;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.2px;
+      color: var(--text);
+    }
+
+    .brand img {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      object-fit: cover;
+      background: #000;
+      box-shadow: 0 0 0 1px var(--border);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 0.94rem;
+      font-weight: 600;
+    }
+
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .theme-btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+
+    /* Hero */
+    .hero {
+      padding: 68px 0 44px;
+      text-align: center;
+    }
+
+    .hero-icon-wrap {
+      display: inline-flex;
+      padding: 10px;
+      border-radius: 28px;
+      background: #000;
+      border: 1px solid var(--border);
+      box-shadow: 0 0 45px var(--accent-glow), 0 0 30px var(--cyan-glow);
+      margin-bottom: 22px;
+    }
+
+    .hero-icon {
+      width: 96px;
+      height: 96px;
+      border-radius: 20px;
+      display: block;
+      object-fit: cover;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--accent-2);
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+    }
+
+    h1 {
+      font-size: clamp(2.1rem, 5vw, 3.35rem);
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+    }
+
+    .grad {
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero p.lead {
+      max-width: 680px;
+      margin: 0 auto 28px;
+      font-size: 1.08rem;
+      color: var(--muted);
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 24px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      text-decoration: none !important;
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #b81570);
+      color: #fff;
+      box-shadow: 0 10px 28px var(--accent-glow);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .meta-line {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Sections */
+    section { padding: 36px 0; }
+    .sec-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      letter-spacing: -0.01em;
+    }
+    .sec-sub {
+      color: var(--muted);
+      margin-bottom: 24px;
+      font-size: 0.97rem;
+    }
+
+    /* Cards & Grids */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: var(--border);
+      transform: translateY(-2px);
+    }
+
+    .card-badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-2);
+      margin-bottom: 8px;
+    }
+
+    .card h3 {
+      font-size: 1.06rem;
+      margin-bottom: 6px;
+    }
+
+    .card p {
+      font-size: 0.93rem;
+      color: var(--muted);
+    }
+
+    /* Download Sync Box */
+    .release-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 26px;
+      box-shadow: var(--shadow);
+    }
+
+    .rel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border-soft);
+      margin-bottom: 18px;
+    }
+
+    .rel-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+
+    .tag-chip {
+      font-size: 0.74rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--ok) 18%, transparent);
+      color: var(--ok);
+      border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent);
+      font-weight: 700;
+    }
+
+    .rel-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .rel-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .notes {
+      font-size: 0.94rem;
+      color: var(--text);
+    }
+
+    .notes h1, .notes h2, .notes h3 {
+      font-size: 1.05rem;
+      margin: 16px 0 8px;
+      color: var(--accent-2);
+    }
+
+    .notes h1:first-child, .notes h2:first-child { margin-top: 0; }
+    .notes ul { padding-left: 20px; margin: 8px 0 12px; }
+    .notes li { margin-bottom: 6px; color: var(--muted); }
+    .notes li strong, .notes li b { color: var(--text); }
+    .notes p { margin-bottom: 10px; color: var(--muted); }
+    .notes code {
+      background: color-mix(in srgb, var(--accent-2) 12%, transparent);
+      color: var(--accent-2);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.86em;
+    }
+
+    .history-list {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .history-list h4 {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .history-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hist-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border-soft);
+      font-size: 0.84rem;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .hist-pill:hover { border-color: var(--accent); text-decoration: none; }
+
+    /* Steps */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .step-num {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      margin-bottom: 10px;
+    }
+
+    footer {
+      margin-top: 40px;
+      padding: 28px 0 42px;
+      border-top: 1px solid var(--border-soft);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    @media (max-width: 680px) {
+      .nav-links { display: none; }
+      .hero { padding-top: 44px; }
+      .release-box { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#top" style="text-decoration:none">
+        <img src="./icon.jpg" alt="FireBrowser Icon" />
+        <span>FireBrowser</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Tính năng</a>
+        <a href="#download">Tải về</a>
+        <a href="#install">Cài đặt</a>
+        <a href="https://github.com/NgocNam2006/FireBrowser" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <button class="theme-btn" id="themeToggle" type="button">Giao diện: Tối</button>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <section class="hero">
+      <div class="hero-icon-wrap">
+        <img class="hero-icon" src="./icon.jpg" alt="FireBrowser" />
+      </div>
+      <div>
+        <span class="pill"><span class="dot"></span><span id="heroVersion">Đang đồng bộ phiên bản mới nhất...</span></span>
+      </div>
+      <h1>Trình duyệt <span class="grad">Rust độc lập</span><br />cho Android</h1>
+      <p class="lead">
+        FireBrowser là trình duyệt mã nguồn mở nhẹ, bảo mật với nhân dựng trang viết bằng Rust, giao diện Neo-Tokyo Cyber bo tròn, thuần Tiếng Việt, hỗ trợ Cửa hàng Chrome, dịch trang Google và cập nhật OTA ngay trong ứng dụng.
+      </p>
+      <div class="cta-row">
+        <a id="heroDownloadBtn" class="btn btn-primary" href="https://github.com/NgocNam2006/FireBrowser/releases/latest">
+          Tải APK mới nhất (arm64-v8a)
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/NgocNam2006/FireBrowser" target="_blank" rel="noopener">
+          Xem mã nguồn trên GitHub
+        </a>
+      </div>
+      <div class="meta-line" id="heroMeta">Android 8.0+ (arm64-v8a) &middot; Package: <code>com.firebrowser</code> &middot; Apache-2.0</div>
+    </section>
+
+    <section id="download">
+      <h2 class="sec-title">Tải về đồng bộ với GitHub Releases</h2>
+      <p class="sec-sub">Tự động cập nhật phiên bản APK mới nhất đã ký sẵn, dung lượng tệp, mã băm SHA-256 và ghi chú phát hành trực tiếp từ kho mã nguồn.</p>
+      <div class="release-box">
+        <div class="rel-header">
+          <div>
+            <div class="rel-tag">
+              <span id="relName">FireBrowser</span>
+              <span class="tag-chip" id="relStatus">Mới nhất</span>
+            </div>
+            <div class="rel-meta" id="relMeta">Đang tải thông tin bản phát hành từ GitHub...</div>
+          </div>
+          <div class="rel-actions">
+            <a id="apkDownloadBtn" class="btn btn-primary" href="https://github.com/NgocNam2006/FireBrowser/releases/latest">Tải xuống APK</a>
+            <a id="shaBtn" class="btn btn-secondary" href="https://github.com/NgocNam2006/FireBrowser/releases/latest" target="_blank" rel="noopener">SHA256SUMS.txt</a>
+            <a id="relPageBtn" class="btn btn-secondary" href="https://github.com/NgocNam2006/FireBrowser/releases" target="_blank" rel="noopener">Trang Release</a>
+          </div>
+        </div>
+        <div class="notes" id="relNotes">
+          <p>Đang tải ghi chú phát hành...</p>
+        </div>
+        <div class="history-list" id="historyWrap" style="display:none">
+          <h4>Các phiên bản gần đây</h4>
+          <div class="history-items" id="historyItems"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="sec-title">Tính năng nổi bật</h2>
+      <p class="sec-sub">Được tinh chỉnh riêng cho trải nghiệm duyệt web mượt mà, riêng tư và thân thiện với người dùng Việt Nam.</p>
+      <div class="grid">
+        <div class="card">
+          <span class="card-badge">Nhân Rust</span>
+          <h3>Engine độc lập &amp; Đa tiến trình</h3>
+          <p>Hỗ trợ HTML5, CSS, Layout, JS JIT, WebAssembly, WebGL và cách ly tiến trình dựng trang (<code>isolatedProcess</code>) trên Android.</p>
+        </div>
+        <div class="card">
+          <span class="card-badge">Giao diện</span>
+          <h3>Neo-Tokyo Cyber Tối / Sáng</h3>
+          <p>Thiết kế bo tròn hiện đại, dễ dùng bằng một tay, chuyển đổi nhanh Theo hệ thống / Sáng / Tối chỉ trong 1 chạm.</p>
+        </div>
+        <div class="card">
+          <span class="card-badge">Tiếng Việt</span>
+          <h3>Vùng Việt Nam &amp; Gõ Telex/VNI</h3>
+          <p>Mặc định <code>vi-VN</code> cho Google và mọi website; hỗ trợ gõ Tiếng Việt Telex/VNI mượt mà ngay trên thanh tìm kiếm.</p>
+        </div>
+        <div class="card">
+          <span class="card-badge">Dịch thuật</span>
+          <h3>Dịch trang web (Google Dịch)</h3>
+          <p>Tích hợp nút Dịch trang này ngay trong menu chính để dịch nhanh các trang web nước ngoài sang Tiếng Việt.</p>
+        </div>
+        <div class="card">
+          <span class="card-badge">Tiện ích</span>
+          <h3>Chrome Web Store &amp; Nhập tệp</h3>
+          <p>Hỗ trợ Cửa hàng Chrome ở chế độ tương thích Desktop và nhập trực tiếp tệp <code>.crx</code>, <code>.zip</code>, <code>.js</code>, <code>.user.js</code> từ điện thoại.</p>
+        </div>
+        <div class="card">
+          <span class="card-badge">Cập nhật</span>
+          <h3>Cập nhật OTA ngay trong app</h3>
+          <p>Kiểm tra bản phát hành mới từ GitHub chạy nền không lag, đọc ghi chú Markdown và cài đặt APK trực tiếp trong ứng dụng.</p>
+        </div>
+        <div class="card">
+          <span class="card-badge">Riêng tư</span>
+          <h3>Chặn quảng cáo &amp; Cookie</h3>
+          <p>Tích hợp sẵn bộ lọc chặn quảng cáo/theo dõi, xử lý hộp thoại cookie tự động và cửa sổ ẩn danh chống chụp màn hình.</p>
+        </div>
+        <div class="card">
+          <span class="card-badge">Hiệu năng</span>
+          <h3>Tối ưu mượt mà Android 15+</h3>
+          <p>Bật sẵn tiled rendering, GPU compositing (OpenGL ES), cuộn mượt và căn chỉnh 16 KiB tối ưu cho thiết bị ARM64.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2 class="sec-title">Hướng dẫn cài đặt nhanh</h2>
+      <p class="sec-sub">Chỉ mất chưa đầy 1 phút để bắt đầu sử dụng FireBrowser trên điện thoại Android.</p>
+      <div class="steps">
+        <div class="card">
+          <div class="step-num">1</div>
+          <h3>Tải tệp APK</h3>
+          <p>Nhấn nút <strong>Tải xuống APK</strong> ở trên để tải bản mới nhất đã được ký sẵn trực tiếp từ GitHub Releases.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">2</div>
+          <h3>Cài đặt trên Android</h3>
+          <p>Mở tệp APK vừa tải về, cấp quyền cài đặt từ nguồn không xác định (nếu Android yêu cầu) và nhấn <strong>Cài đặt</strong>.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">3</div>
+          <h3>Cập nhật OTA tự động</h3>
+          <p>Khi có phiên bản mới, mở <strong>Menu → Cập nhật OTA (GitHub)</strong> ngay trong FireBrowser để tải và nâng cấp trực tiếp.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-grid">
+      <div>
+        <strong>Copyright &copy; 2027 NgocNam2006 (FireBrowser)</strong><br />
+        Mã nguồn mở theo giấy phép <a href="https://github.com/NgocNam2006/FireBrowser/blob/main/LICENSE" target="_blank" rel="noopener">Apache License 2.0</a>.
+        Dự án được tham khảo từ <a href="https://github.com/i234dev/RabbitHoleBrowser" target="_blank" rel="noopener">i234dev/RabbitHoleBrowser</a>.
+      </div>
+      <div>
+        <a href="https://github.com/NgocNam2006/FireBrowser" target="_blank" rel="noopener">Kho mã nguồn</a> &middot;
+        <a href="https://github.com/NgocNam2006/FireBrowser/releases" target="_blank" rel="noopener">Releases</a> &middot;
+        <a href="https://github.com/NgocNam2006/FireBrowser/blob/main/SECURITY.md" target="_blank" rel="noopener">Bảo mật</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById('themeToggle');
+      const saved = localStorage.getItem('fb_theme');
+      const initial = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      function applyTheme(t) {
+        root.setAttribute('data-theme', t);
+        btn.textContent = t === 'dark' ? 'Giao diện: Tối' : 'Giao diện: Sáng';
+        localStorage.setItem('fb_theme', t);
+      }
+      applyTheme(initial);
+      btn.addEventListener('click', () => applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
+
+      function esc(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function inlineMd(s) {
+        let out = esc(s);
+        out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+        out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+        out = out.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+        return out;
+      }
+
+      function renderMarkdown(md) {
+        if (!md || !md.trim()) return '<p>Không có ghi chú phát hành kèm theo.</p>';
+        const lines = md.replace(/\r/g, '').split('\n');
+        let html = '';
+        let inUl = false;
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (!line) {
+            if (inUl) { html += '</ul>'; inUl = false; }
+            continue;
+          }
+          if (line.startsWith('### ')) {
+            if (inUl) { html += '</ul>'; inUl = false; }
+            html += '<h3>' + inlineMd(line.slice(4)) + '</h3>';
+          } else if (line.startsWith('## ')) {
+            if (inUl) { html += '</ul>'; inUl = false; }
+            html += '<h2>' + inlineMd(line.slice(3)) + '</h2>';
+          } else if (line.startsWith('# ')) {
+            if (inUl) { html += '</ul>'; inUl = false; }
+            html += '<h1>' + inlineMd(line.slice(2)) + '</h1>';
+          } else if (/^[-*]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
+            if (!inUl) { html += '<ul>'; inUl = true; }
+            html += '<li>' + inlineMd(line.replace(/^([-*]|\d+\.)\s+/, '')) + '</li>';
+          } else {
+            if (inUl) { html += '</ul>'; inUl = false; }
+            html += '<p>' + inlineMd(line) + '</p>';
+          }
+        }
+        if (inUl) html += '</ul>';
+        return html;
+      }
+
+      function formatSize(bytes) {
+        if (!bytes) return '';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      function formatDate(iso) {
+        if (!iso) return '';
+        try {
+          return new Date(iso).toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+        } catch { return iso.slice(0, 10); }
+      }
+
+      async function loadReleases() {
+        const api = 'https://api.github.com/repos/NgocNam2006/FireBrowser/releases?per_page=6';
+        try {
+          const res = await fetch(api, { headers: { 'Accept': 'application/vnd.github+json' } });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const list = await res.json();
+          if (!Array.isArray(list) || list.length === 0) throw new Error('Empty');
+
+          const latest = list.find(r => !r.draft && !r.prerelease) || list.find(r => !r.draft) || list[0];
+          const assets = Array.isArray(latest.assets) ? latest.assets : [];
+          const apk = assets.find(a => /\.apk$/i.test(a.name));
+          const sha = assets.find(a => /sha256/i.test(a.name));
+
+          const tag = latest.tag_name || 'Mới nhất';
+          document.getElementById('heroVersion').textContent = 'Phiên bản ' + tag + (latest.prerelease ? ' (Thử nghiệm)' : ' (Chính thức)');
+          document.getElementById('relName').textContent = latest.name || ('FireBrowser ' + tag);
+          document.getElementById('relStatus').textContent = latest.prerelease ? 'Bản thử nghiệm' : 'Phát hành chính thức';
+
+          const metaParts = ['Phiên bản: ' + tag];
+          if (latest.published_at) metaParts.push('Ngày phát hành: ' + formatDate(latest.published_at));
+          if (apk && apk.size) metaParts.push('Dung lượng: ' + formatSize(apk.size));
+          if (apk && typeof apk.download_count === 'number') metaParts.push('Lượt tải: ' + apk.download_count.toLocaleString('vi-VN'));
+          document.getElementById('relMeta').textContent = metaParts.join(' · ');
+
+          if (apk && apk.browser_download_url) {
+            document.getElementById('heroDownloadBtn').href = apk.browser_download_url;
+            document.getElementById('heroDownloadBtn').textContent = 'Tải ' + tag + ' APK (' + formatSize(apk.size) + ')';
+            document.getElementById('apkDownloadBtn').href = apk.browser_download_url;
+            document.getElementById('apkDownloadBtn').textContent = 'Tải xuống ' + apk.name;
+          }
+          if (sha && sha.browser_download_url) {
+            document.getElementById('shaBtn').href = sha.browser_download_url;
+          } else {
+            document.getElementById('shaBtn').style.display = 'none';
+          }
+          if (latest.html_url) {
+            document.getElementById('relPageBtn').href = latest.html_url;
+          }
+          document.getElementById('relNotes').innerHTML = renderMarkdown(latest.body);
+
+          const others = list.filter(r => !r.draft && r.id !== latest.id).slice(0, 5);
+          if (others.length > 0) {
+            const wrap = document.getElementById('historyWrap');
+            const box = document.getElementById('historyItems');
+            wrap.style.display = 'block';
+            box.innerHTML = others.map(r =>
+              '<a class="hist-pill" href="' + esc(r.html_url) + '" target="_blank" rel="noopener">' +
+              esc(r.tag_name) + (r.published_at ? ' · ' + esc(formatDate(r.published_at)) : '') + '</a>'
+            ).join('');
+          }
+        } catch (err) {
+          document.getElementById('heroVersion').textContent = 'FireBrowser — Bản phát hành mới nhất';
+          document.getElementById('relMeta').textContent = 'Không thể tải trực tiếp qua GitHub API lúc này — bạn vẫn có thể tải bản mới nhất trực tiếp trên trang GitHub Releases.';
+          document.getElementById('relNotes').innerHTML = '<p>Nhấn <strong>Tải xuống APK</strong> hoặc <strong>Trang Release</strong> ở trên để mở trang phát hành mới nhất của FireBrowser.</p>';
+        }
+      }
+
+      loadReleases();
+    })();
+  </script>
+</body>
+</html>
