@@ -667,7 +667,7 @@ fn accepted_languages() -> Vec<String> {
         })
         .collect();
     if tags.is_empty() {
-        tags.push("en-US".to_string());
+        tags.push("vi-VN".to_string());
     }
     tags
 }

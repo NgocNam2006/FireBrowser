@@ -69,7 +69,7 @@ pub fn set_default_locale(tag: &str) {
 
 impl Locale {
     pub fn default_locale() -> Locale {
-        DEFAULT_LOCALE.with(|d| d.borrow().clone()).unwrap_or_else(|| Locale::parse("en-US").unwrap())
+        DEFAULT_LOCALE.with(|d| d.borrow().clone()).unwrap_or_else(|| Locale::parse("vi-VN").unwrap())
     }
 
     /// A structurally valid BCP 47 tag, canonicalized (UTS #35); None if

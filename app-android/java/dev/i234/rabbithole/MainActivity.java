@@ -278,6 +278,7 @@ public class MainActivity extends RendererActivity {
 
     @Override
     protected void onCreate(Bundle state) {
+        Locale.setDefault(new Locale("vi", "VN"));
         // NativeActivity needs an explicit component, but no incoming extras
         // or URI grants are needed to open an ordinary web link. When Android
         // brings back an activity it ended, it hands over the link that once

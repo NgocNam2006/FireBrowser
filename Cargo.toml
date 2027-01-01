@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*", "app", "app-android"]
 
 [workspace.package]
-version = "0.0.9-beta"
+version = "0.0.10-beta"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/NgocNam2006/FireBrowser"

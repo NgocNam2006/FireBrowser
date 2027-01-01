@@ -606,7 +606,7 @@ pub trait HostEnv {
     /// with what the server was told (pages hydrate server markup chosen
     /// by that header against what these report).
     fn accept_language(&self) -> String {
-        "en-US,en;q=0.9".to_string()
+        "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7".to_string()
     }
     fn title_changed(&mut self, title: &str);
     /// Monotonic milliseconds (for `performance.now()` and timers).

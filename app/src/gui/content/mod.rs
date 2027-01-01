@@ -201,7 +201,7 @@ impl ContentSettings {
             adblock_allowed: Default::default(),
             autoplay_allowed: Default::default(),
             overlays: Default::default(),
-            accept_language: "es-ES,es;q=0.9,en;q=0.8".into(),
+            accept_language: "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7".into(),
             download_dir: std::env::temp_dir(),
             ask_download: false,
             consent: crate::autocookies::ConsentPolicy::default(),

@@ -204,6 +204,15 @@ impl Settings {
             let Some((k, v)) = line.split_once('=') else { continue };
             s.set(k.trim(), v);
         }
+        // Tự động chuyển đổi cấu hình mặc định cũ (es-ES / fr-FR) sang Tiếng Việt (vi-VN)
+        let lang = s.accept_language.trim();
+        if lang.is_empty()
+            || lang.eq_ignore_ascii_case("es-ES,es;q=0.9,en;q=0.8")
+            || lang.starts_with("es-ES")
+            || lang.starts_with("fr-FR")
+        {
+            s.accept_language = "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7".into();
+        }
         s
     }
 
