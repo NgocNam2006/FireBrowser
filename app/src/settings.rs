@@ -78,9 +78,9 @@ impl ThemeChoice {
 
     pub fn name(self) -> &'static str {
         match self {
-            ThemeChoice::System => "follow the system",
-            ThemeChoice::Light => "light",
-            ThemeChoice::Dark => "dark",
+            ThemeChoice::System => "Theo hệ thống",
+            ThemeChoice::Light => "Sáng",
+            ThemeChoice::Dark => "Tối",
         }
     }
 

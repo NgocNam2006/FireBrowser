@@ -184,7 +184,7 @@ unsafe fn write_native_report(sig: c_int, info: *mut libc::siginfo_t, ctx: *mut 
         return;
     }
     let mut o = Out { fd, buf: FixedBuf::new() };
-    o.s(b"RabbitHole crash report\nkind: signal\ntime: unix ");
+    o.s(b"FireBrowser crash report\nkind: signal\ntime: unix ");
     o.dec(now);
     o.s(b"\nsignal: ");
     o.dec(sig as u64);
@@ -387,7 +387,7 @@ fn install_panic_hook(last_panic: &'static Mutex<Option<String>>) {
 /// The UI thread's panic was fatal: save its report as a crash.
 pub fn promote_panic(thread: &str) -> bool {
     let Some(dir) = crash::global_dir() else { return false };
-    let text = crash::panic_report_of(thread).unwrap_or_else(|| "RabbitHole crash report\nkind: panic\n(no stored report)\n".into());
+    let text = crash::panic_report_of(thread).unwrap_or_else(|| "FireBrowser crash report\nkind: panic\n(no stored report)\n".into());
     let saved = dir.write_report(&format!("crash-{}-panic.txt", crash::utc_stamp(crash::unix_now())), &text, false);
     if saved {
         let _ = std::fs::remove_file(dir.panic_last_path());
@@ -712,7 +712,7 @@ pub fn clipboard_set(app: &AndroidApp, text: &str, private: bool) -> bool {
         let activity = unsafe { JObject::from_raw(env, activity_ptr) };
         let name: JObject = env.new_string("clipboard")?.into();
         let cm = env.call_method(&activity, jni_str!("getSystemService"), jni_sig!("(Ljava/lang/String;)Ljava/lang/Object;"), &[JValue::from(&name)])?.l()?;
-        let label: JObject = env.new_string("RabbitHole")?.into();
+        let label: JObject = env.new_string("FireBrowser")?.into();
         let body: JObject = env.new_string(text)?.into();
         let clip = env
             .call_static_method(

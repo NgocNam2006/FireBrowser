@@ -2148,7 +2148,7 @@ impl App {
 
     pub(crate) fn update_title(&self) {
         if let (Some(w), Some(t)) = (&self.window, self.tab()) {
-            let suffix = if self.options.private { "RabbitHole (Private)" } else { "RabbitHole" };
+            let suffix = if self.options.private { "FireBrowser (Ẩn danh)" } else { "FireBrowser" };
             let title = if t.title.trim().is_empty() || (cfg!(target_os = "android") && self.options.private) { suffix.to_string() } else { format!("{} — {suffix}", t.title.trim()) };
             w.set_title(&title);
         }
@@ -4607,7 +4607,7 @@ impl App {
             self.ui_focus = UiFocus::Page;
         }
         if self.recovered_crash {
-            self.push_toast("RabbitHole did not close properly last time — your tabs have been restored.".into());
+            self.push_toast("FireBrowser đóng đột ngột lần trước — các thẻ của bạn đã được khôi phục.".into());
         }
         if self.options.private {
             self.push_toast("Private window: history, cookies and site data are forgotten when it closes.".into());
@@ -4711,7 +4711,7 @@ impl ApplicationHandler<UserEvent> for App {
         if self.window.is_some() {
             return;
         }
-        let title = if self.options.private { "RabbitHole (Private)" } else { "RabbitHole" };
+        let title = if self.options.private { "FireBrowser (Ẩn danh)" } else { "FireBrowser" };
         let attrs = WindowAttributes::default()
             .with_title(title)
             .with_inner_size(LogicalSize::new(1200.0, 800.0))

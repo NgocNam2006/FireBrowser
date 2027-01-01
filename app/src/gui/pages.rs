@@ -44,80 +44,83 @@ td.k{width:auto}
 }";
 
 const STYLE_LIGHT: &str = "<style>
-body{font-family:\"RabbitHole UI\",sans-serif;margin:0;background:#f7fbfc;color:#142733}
-header{background:#f0f7f9;color:#142733;padding:14px 32px;border-bottom:1px solid #c9d8de;display:flex;align-items:center}
-header svg{width:32px;height:32px;margin-right:14px;flex:none}
-header h1{margin:0;font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:22px;font-weight:bold;letter-spacing:0}
-main{max-width:920px;margin:0 auto;padding:20px 32px}
-h2{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:16px;color:#456072;margin:24px 0 8px 0;border-bottom:1px solid #c9d8de;padding-bottom:4px}
+body{font-family:\"RabbitHole UI\",sans-serif;margin:0;background:#f3f8fd;color:#0f2438}
+header{background:#eaf3fb;color:#0f2438;padding:16px 24px;border-bottom:1px solid #c6dcee;display:flex;align-items:center}
+header svg{width:36px;height:36px;margin-right:12px;flex:none;border-radius:10px}
+header h1{margin:0;font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:22px;font-weight:bold;letter-spacing:-0.2px}
+main{max-width:920px;margin:0 auto;padding:18px 20px 36px 20px}
+h2{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:14px;text-transform:uppercase;letter-spacing:0.6px;color:#0369a1;margin:24px 0 10px 6px;border-bottom:none;padding-bottom:0}
 h3{font-size:14px;margin:18px 0 6px 0}
-ul{list-style:none;padding:0;margin:0}
-li{padding:7px 10px;border-bottom:1px solid #c9d8de;background:#ffffff}
-a{color:#0a7149;text-decoration:none}
-li .u{color:#456072;font-size:12px;margin-left:8px}
-.muted{color:#456072}
-.empty{padding:24px;text-align:center;color:#456072;background:#ffffff;border:1px dashed #738b9a}
-.bar{height:6px;background:#c9d8de;border-radius:3px;overflow:hidden;margin-top:4px}
-.bar div{height:100%;background:#0a7149}
-pre{background:#ffffff;border:1px solid #c9d8de;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#142733}
+ul{list-style:none;padding:0;margin:0;border-radius:18px;overflow:hidden;border:1px solid #cde0f1}
+li{padding:11px 14px;border-bottom:1px solid #dcebf7;background:#ffffff}
+li:last-child{border-bottom:none}
+a{color:#0284c7;text-decoration:none}
+li .u{color:#4a6782;font-size:12px;margin-left:8px}
+.muted{color:#4a6782}
+.empty{padding:20px;text-align:center;color:#4a6782;background:#ffffff;border:1px dashed #93c5fd;border-radius:18px}
+.bar{height:6px;background:#cde0f1;border-radius:999px;overflow:hidden;margin-top:4px}
+.bar div{height:100%;background:#0284c7}
+pre{background:#ffffff;border:1px solid #cde0f1;border-radius:16px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#0f2438}
 .actions{float:right}
-.actions a{color:#b3261e;font-size:12px;margin-left:10px}
-.actions a.n{color:#0a7149}
-table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #c9d8de;vertical-align:middle}
-td.k{width:38%;color:#456072}
-.card{background:#ffffff;border:1px solid #c9d8de;border-radius:8px;padding:6px 14px;margin-bottom:14px}
-input[type=text],input[type=search],select{padding:5px 8px;border:1px solid #738b9a;border-radius:4px;font-family:\"RabbitHole UI\",sans-serif;font-size:13px;background:#ffffff;color:#142733}
-input[type=text]{width:280px}
-button,input[type=submit]{padding:5px 12px;border:1px solid #738b9a;border-radius:4px;font-family:\"RabbitHole UI\",sans-serif;background:#f0f7f9;color:#142733;font-size:13px}
-.on{color:#0a7149;font-weight:bold}.off{color:#b3261e;font-weight:bold}
-.toggle{padding:3px 10px;border:1px solid #738b9a;border-radius:12px;font-size:12px;margin-left:8px;color:#142733;background:#f0f7f9}
-.toggle.sel{background:#0a7149;color:#ffffff;border-color:#0a7149}
+.actions a{color:#c62828;font-size:12px;margin-left:10px}
+.actions a.n{color:#0284c7}
+table{border-collapse:collapse;width:100%}td{padding:10px 8px;border-bottom:1px solid #e2eff9;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+td.k{width:40%;color:#0f2438;font-weight:500}
+.card{background:#ffffff;border:1px solid #cde0f1;border-radius:20px;padding:8px 16px;margin-bottom:16px}
+input[type=text],input[type=search],select,textarea{padding:8px 12px;border:1px solid #93c5fd;border-radius:14px;font-family:\"RabbitHole UI\",sans-serif;font-size:13.5px;background:#f8fbff;color:#0f2438}
+input[type=text]{width:260px;max-width:100%}
+button,input[type=submit]{padding:8px 16px;border:1px solid #0284c7;border-radius:999px;font-family:\"RabbitHole UI\",sans-serif;background:#0284c7;color:#ffffff;font-size:13px;font-weight:600}
+.on{color:#0284c7;font-weight:bold}.off{color:#b91c1c;font-weight:bold}
+.toggle{display:inline-block;padding:6px 14px;border:1px solid #93c5fd;border-radius:999px;font-size:12.5px;margin:4px 6px 4px 0;color:#0f2438;background:#edf6fd;font-weight:500}
+.toggle.sel{background:#0284c7;color:#ffffff;border-color:#0284c7}
 .err{max-width:640px;margin:60px auto;padding:0 24px}
-.err .icon{font-size:48px;color:#456072}
+.err .icon{font-size:48px;color:#4a6782}
 .err h1{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:24px;font-weight:normal;margin:12px 0}
-.err .btn{display:inline-block;background:#0a7149;color:#ffffff;padding:8px 18px;border-radius:4px;margin-right:10px}
-.err .btn2{display:inline-block;color:#0a7149;padding:8px 6px}
-.err details,.err .details{margin-top:24px;color:#456072;font-size:13px}
-.err code{background:#c9d8de;padding:1px 4px;border-radius:3px}
+.err .btn{display:inline-block;background:#0284c7;color:#ffffff;padding:10px 20px;border-radius:999px;margin-right:10px}
+.err .btn2{display:inline-block;color:#0284c7;padding:8px 6px}
+.err details,.err .details{margin-top:24px;color:#4a6782;font-size:13px}
+.err code{background:#dcebf7;padding:2px 6px;border-radius:6px}
 ";
 
 const STYLE_DARK: &str = ":root{color-scheme:dark}
-header svg g{stroke:#70edb0}
-body{font-family:\"RabbitHole UI\",sans-serif;margin:0;background:#090f19;color:#f0f7f9}
-header{background:#090f19;color:#f0f7f9;padding:14px 32px;border-bottom:1px solid #243746;display:flex;align-items:center}
-header svg{width:32px;height:32px;margin-right:14px;flex:none}
-header h1{margin:0;font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:22px;font-weight:bold;letter-spacing:0}
-main{max-width:920px;margin:0 auto;padding:20px 32px}
-h2{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:16px;color:#9baebd;margin:24px 0 8px 0;border-bottom:1px solid #243746;padding-bottom:4px}
+body{font-family:\"RabbitHole UI\",sans-serif;margin:0;background:#0b1626;color:#eff6ff}
+header{background:#101f33;color:#eff6ff;padding:16px 24px;border-bottom:1px solid #213854;display:flex;align-items:center}
+header svg{width:36px;height:36px;margin-right:12px;flex:none;border-radius:10px}
+header h1{margin:0;font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:22px;font-weight:bold;letter-spacing:-0.2px}
+main{max-width:920px;margin:0 auto;padding:18px 20px 36px 20px}
+h2{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:14px;text-transform:uppercase;letter-spacing:0.6px;color:#7dd3fc;margin:24px 0 10px 6px;border-bottom:none;padding-bottom:0}
 h3{font-size:14px;margin:18px 0 6px 0}
-ul{list-style:none;padding:0;margin:0}
-li{padding:7px 10px;border-bottom:1px solid #243746;background:#111d2a}
-a{color:#70edb0;text-decoration:none}
-li .u{color:#9baebd;font-size:12px;margin-left:8px}
-.muted{color:#9baebd}
-.empty{padding:24px;text-align:center;color:#9baebd;background:#111d2a;border:1px dashed #58708a}
-.bar{height:6px;background:#243746;border-radius:3px;overflow:hidden;margin-top:4px}
-.bar div{height:100%;background:#70edb0}
-pre{background:#111d2a;border:1px solid #243746;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#f0f7f9}
+ul{list-style:none;padding:0;margin:0;border-radius:18px;overflow:hidden;border:1px solid #213854}
+li{padding:11px 14px;border-bottom:1px solid #1d324c;background:#122338}
+li:last-child{border-bottom:none}
+a{color:#38bdf8;text-decoration:none}
+li .u{color:#94aec9;font-size:12px;margin-left:8px}
+.muted{color:#94aec9}
+.empty{padding:20px;text-align:center;color:#94aec9;background:#122338;border:1px dashed #2e4c70;border-radius:18px}
+.bar{height:6px;background:#213854;border-radius:999px;overflow:hidden;margin-top:4px}
+.bar div{height:100%;background:#38bdf8}
+pre{background:#122338;border:1px solid #213854;border-radius:16px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#eff6ff}
 .actions{float:right}
-.actions a{color:#f28b82;font-size:12px;margin-left:10px}
-.actions a.n{color:#70edb0}
-table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #243746;vertical-align:middle}
-td.k{width:38%;color:#9baebd}
-.card{background:#111d2a;border:1px solid #243746;border-radius:8px;padding:6px 14px;margin-bottom:14px}
-input[type=text],input[type=search],select{padding:5px 8px;border:1px solid #58708a;border-radius:4px;font-family:\"RabbitHole UI\",sans-serif;font-size:13px;background:#090f19;color:#f0f7f9}
-input[type=text]{width:280px}
-button,input[type=submit]{padding:5px 12px;border:1px solid #58708a;border-radius:4px;font-family:\"RabbitHole UI\",sans-serif;background:#1b2b3b;color:#f0f7f9;font-size:13px}
-.on{color:#70edb0;font-weight:bold}.off{color:#f28b82;font-weight:bold}
-.toggle{padding:3px 10px;border:1px solid #58708a;border-radius:12px;font-size:12px;margin-left:8px;color:#f0f7f9;background:#1b2b3b}
-.toggle.sel{background:#70edb0;color:#090f19;border-color:#70edb0}
+.actions a{color:#f87171;font-size:12px;margin-left:10px}
+.actions a.n{color:#38bdf8}
+table{border-collapse:collapse;width:100%}td{padding:10px 8px;border-bottom:1px solid #1d324c;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+td.k{width:40%;color:#eff6ff;font-weight:500}
+.card{background:#122338;border:1px solid #213854;border-radius:20px;padding:8px 16px;margin-bottom:16px}
+input[type=text],input[type=search],select,textarea{padding:8px 12px;border:1px solid #355478;border-radius:14px;font-family:\"RabbitHole UI\",sans-serif;font-size:13.5px;background:#0b1626;color:#eff6ff}
+input[type=text]{width:260px;max-width:100%}
+button,input[type=submit]{padding:8px 16px;border:1px solid #38bdf8;border-radius:999px;font-family:\"RabbitHole UI\",sans-serif;background:#38bdf8;color:#0b1626;font-size:13px;font-weight:600}
+.on{color:#38bdf8;font-weight:bold}.off{color:#f87171;font-weight:bold}
+.toggle{display:inline-block;padding:6px 14px;border:1px solid #355478;border-radius:999px;font-size:12.5px;margin:4px 6px 4px 0;color:#eff6ff;background:#192e47;font-weight:500}
+.toggle.sel{background:#38bdf8;color:#0b1626;border-color:#38bdf8}
 .err{max-width:640px;margin:60px auto;padding:0 24px}
-.err .icon{font-size:48px;color:#9baebd}
+.err .icon{font-size:48px;color:#94aec9}
 .err h1{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:24px;font-weight:normal;margin:12px 0}
-.err .btn{display:inline-block;background:#70edb0;color:#090f19;padding:8px 18px;border-radius:4px;margin-right:10px}
-.err .btn2{display:inline-block;color:#70edb0;padding:8px 6px}
-.err details,.err .details{margin-top:24px;color:#9baebd;font-size:13px}
-.err code{background:#243746;padding:1px 4px;border-radius:3px}
+.err .btn{display:inline-block;background:#38bdf8;color:#0b1626;padding:10px 20px;border-radius:999px;margin-right:10px}
+.err .btn2{display:inline-block;color:#38bdf8;padding:8px 6px}
+.err details,.err .details{margin-top:24px;color:#94aec9;font-size:13px}
+.err code{background:#1c314a;padding:2px 6px;border-radius:6px}
 ";
 
 /// The stylesheet for the current theme. The light one goes dark by itself
@@ -371,15 +374,15 @@ fn toggle_row(label: &str, help: &str, key: &str, on: bool) -> String {
     format!(
         "<tr><td class=\"k\">{label}<br><span class=\"muted\" style=\"font-size:12px\">{help}</span></td><td><span class=\"{}\">{}</span> <a class=\"toggle\" href=\"rabbithole://settings/set?key={key}&amp;value={}\">{}</a></td></tr>",
         if on { "on" } else { "off" },
-        if on { "On" } else { "Off" },
+        if on { "Đang bật" } else { "Đang tắt" },
         if on { 0 } else { 1 },
-        if on { "Turn off" } else { "Turn on" }
+        if on { "Tắt" } else { "Bật" }
     )
 }
 
 fn text_row(label: &str, help: &str, key: &str, value: &str, width: u32) -> String {
     format!(
-        "<tr><td class=\"k\">{label}<br><span class=\"muted\" style=\"font-size:12px\">{help}</span></td><td><form action=\"rabbithole://settings/set\" method=\"get\"><input type=\"hidden\" name=\"key\" value=\"{key}\"><input type=\"text\" name=\"value\" value=\"{}\" style=\"width:{width}px\"> <input type=\"submit\" value=\"Save\"></form></td></tr>",
+        "<tr><td class=\"k\">{label}<br><span class=\"muted\" style=\"font-size:12px\">{help}</span></td><td><form action=\"rabbithole://settings/set\" method=\"get\"><input type=\"hidden\" name=\"key\" value=\"{key}\"><input type=\"text\" name=\"value\" value=\"{}\" style=\"width:{width}px\"> <input type=\"submit\" value=\"Lưu\"></form></td></tr>",
         escape(value)
     )
 }
@@ -387,7 +390,7 @@ fn text_row(label: &str, help: &str, key: &str, value: &str, width: u32) -> Stri
 fn select_row(label: &str, key: &str, options: &[(&str, &str)], current: &str) -> String {
     let opts: String = options.iter().map(|(v, l)| format!("<option value=\"{v}\"{}>{}</option>", if *v == current { " selected" } else { "" }, escape(l))).collect();
     format!(
-        "<tr><td class=\"k\">{label}</td><td><form action=\"rabbithole://settings/set\" method=\"get\"><input type=\"hidden\" name=\"key\" value=\"{key}\"><select name=\"value\">{opts}</select> <input type=\"submit\" value=\"Save\"></form></td></tr>"
+        "<tr><td class=\"k\">{label}</td><td><form action=\"rabbithole://settings/set\" method=\"get\"><input type=\"hidden\" name=\"key\" value=\"{key}\"><select name=\"value\">{opts}</select> <input type=\"submit\" value=\"Lưu\"></form></td></tr>"
     )
 }
 
@@ -402,42 +405,42 @@ pub struct AdblockSection {
 }
 
 fn adblock_section_html(a: &AdblockSection, blocking: bool) -> String {
-    let mut out = String::from("<h2>Filter lists</h2><div class=\"card\"><table>");
+    let mut out = String::from("<h2>Bộ lọc quảng cáo</h2><div class=\"card\"><table>");
     for l in &a.lists {
         let rules = match (blocking, l.rules) {
             (false, _) => String::new(),
-            (true, Some(n)) => format!(" &middot; {n} rules"),
-            (true, None) => " &middot; rules loading…".into(),
+            (true, Some(n)) => format!(" &middot; {n} quy tắc"),
+            (true, None) => " &middot; đang tải quy tắc…".into(),
         };
         out.push_str(&format!(
-            "<tr><td class=\"k\">{}</td><td>version {} &middot; {}{rules}</td></tr>",
+            "<tr><td class=\"k\">{}</td><td>phiên bản {} &middot; {}{rules}</td></tr>",
             escape(l.name),
             escape(&l.version),
             escape(&l.source)
         ));
     }
     let button = if a.private {
-        "<span class=\"muted\">Not available in private windows</span>".to_string()
+        "<span class=\"muted\">Không khả dụng trong cửa sổ ẩn danh</span>".to_string()
     } else if a.updating {
-        "<span class=\"muted\">Updating…</span>".to_string()
+        "<span class=\"muted\">Đang cập nhật…</span>".to_string()
     } else {
-        "<a class=\"toggle\" href=\"rabbithole://adblock/update\">Update lists now</a>".to_string()
+        "<a class=\"toggle\" href=\"rabbithole://adblock/update\">Cập nhật bộ lọc ngay</a>".to_string()
     };
-    out.push_str(&format!("<tr><td class=\"k\">Update<br><span class=\"muted\" style=\"font-size:12px\">Downloads EasyList and EasyPrivacy from easylist.to</span></td><td>{button}</td></tr>"));
+    out.push_str(&format!("<tr><td class=\"k\">Cập nhật bộ lọc<br><span class=\"muted\" style=\"font-size:12px\">Tải EasyList và EasyPrivacy từ easylist.to</span></td><td>{button}</td></tr>"));
     out.push_str("</table></div>");
-    out.push_str("<h2>Sites where ads and trackers are allowed</h2>");
+    out.push_str("<h2>Trang web được phép hiện quảng cáo</h2>");
     if a.sites.is_empty() {
         let hint = if blocking {
-            "None. Use the main menu entry “Ads &amp; trackers” on a page to allow one."
+            "Chưa có trang nào. Mở menu chính và chọn mục chặn quảng cáo để thêm ngoại lệ."
         } else {
-            "None."
+            "Chưa có trang nào."
         };
         out.push_str(&format!("<div class=\"empty\">{hint}</div>"));
     } else {
         out.push_str("<ul>");
         for site in &a.sites {
             out.push_str(&format!(
-                "<li><span class=\"actions\"><a href=\"rabbithole://adblock/remove?{}\">remove</a></span><b>{}</b></li>",
+                "<li><span class=\"actions\"><a href=\"rabbithole://adblock/remove?{}\">xóa</a></span><b>{}</b></li>",
                 escape(&percent_encode(site)),
                 escape(site)
             ));
@@ -458,24 +461,24 @@ pub struct OverlaySection {
 }
 
 fn overlay_section_html(o: &OverlaySection) -> String {
-    let mut out = String::from("<h2>Intrusive overlays</h2><p class=\"muted\">Removed without being asked only on the sites you choose, with the main menu on a page of the site.</p>");
+    let mut out = String::from("<h2>Chặn lớp phủ làm phiền</h2><p class=\"muted\">Tự động ẩn các hộp thoại che màn hình trên những trang bạn đã chọn.</p>");
     if o.sites.is_empty() {
-        out.push_str("<div class=\"empty\">No site chosen.</div>");
+        out.push_str("<div class=\"empty\">Chưa chọn trang nào.</div>");
     } else {
         out.push_str("<ul>");
         for (site, rules) in &o.sites {
-            let rules = if rules.is_empty() { "no rules: only what plainly is a wall".to_string() } else { rules.join(" \u{b7} ") };
+            let rules = if rules.is_empty() { "chế độ tự động mặc định".to_string() } else { rules.join(" \u{b7} ") };
             out.push_str(&format!(
-                "<li><span class=\"actions\"><a href=\"rabbithole://overlays/remove?{}\">remove</a></span><b>{}</b><span class=\"u\">{}</span></li>",
+                "<li><span class=\"actions\"><a href=\"rabbithole://overlays/remove?{}\">xóa</a></span><b>{}</b><span class=\"u\">{}</span></li>",
                 escape(&percent_encode(site)), escape(site), escape(&rules)
             ));
         }
         out.push_str("</ul>");
     }
-    if o.idle > 0 { out.push_str(&format!("<p class=\"muted\">{} rule{} for sites that are not chosen: not in use.</p>", o.idle, if o.idle == 1 { "" } else { "s" })); }
-    if !o.private && (o.idle > 0 || o.sites.iter().any(|s| !s.1.is_empty())) { out.push_str("<p><a class=\"toggle\" href=\"rabbithole://overlays/export\">Export rules</a></p>"); }
-    let file = if cfg!(target_os = "android") { "" } else { "<input type=\"text\" name=\"path\" placeholder=\"Path of a text file\" style=\"width:420px\"><br>" };
-    out.push_str(&format!("<form action=\"rabbithole://overlays/import\" method=\"get\"><p class=\"muted\">Import rules, one in each line (<code>example.org##.selector</code>). It does not choose any site:</p>{file}<textarea name=\"rules\" rows=\"3\" placeholder=\"Paste rules here\" style=\"width:420px;max-width:100%;box-sizing:border-box\"></textarea><br><input type=\"submit\" value=\"Import\"></form>"));
+    if o.idle > 0 { out.push_str(&format!("<p class=\"muted\">{} quy tắc đang chờ cho các trang chưa bật.</p>", o.idle)); }
+    if !o.private && (o.idle > 0 || o.sites.iter().any(|s| !s.1.is_empty())) { out.push_str("<p><a class=\"toggle\" href=\"rabbithole://overlays/export\">Xuất quy tắc</a></p>"); }
+    let file = if cfg!(target_os = "android") { "" } else { "<input type=\"text\" name=\"path\" placeholder=\"Đường dẫn tệp văn bản\" style=\"width:420px\"><br>" };
+    out.push_str(&format!("<form action=\"rabbithole://overlays/import\" method=\"get\"><p class=\"muted\">Nhập quy tắc, mỗi dòng một quy tắc (<code>example.org##.selector</code>):</p>{file}<textarea name=\"rules\" rows=\"3\" placeholder=\"Dán quy tắc tại đây\" style=\"width:420px;max-width:100%;box-sizing:border-box\"></textarea><br><input type=\"submit\" value=\"Nhập\"></form>"));
     out
 }
 
@@ -493,12 +496,12 @@ pub(super) fn isolation_prompt(source: Option<&rabbithole_engine::net::Url>, tar
 #[cfg(any(test, target_os = "android"))]
 fn isolation_card(on: bool) -> String {
     let (state, label, action, help) = if on {
-        ("on", "On", "Turn off", "Pages and cross-site frames run in separate, isolated processes.")
+        ("on", "Đang bật", "Tắt", "Mỗi trang web và khung khác nguồn chạy trong tiến trình cô lập riêng biệt.")
     } else {
-        ("off", "Off", "Turn on", "Reduced protection. Web content runs inside the browser process.")
+        ("off", "Đang tắt", "Bật", "Giảm mức bảo vệ. Nội dung web chạy chung tiến trình trình duyệt.")
     };
     format!(
-        r#"<h2>Security</h2><div class="card"><table><tr><td class="k">Site isolation<br><span class="muted" style="font-size:12px">{help} Reopen RabbitHole after changing this setting.</span></td><td><span class="{state}">{label}</span> <a class="toggle" href="{ISOLATION_ACTION}">{action}</a></td></tr></table></div>"#
+        r#"<h2>Bảo mật &amp; Cô lập</h2><div class="card"><table><tr><td class="k">Cô lập trang web<br><span class="muted" style="font-size:12px">{help} Mở lại FireBrowser sau khi thay đổi cài đặt này.</span></td><td><span class="{state}">{label}</span> <a class="toggle" href="{ISOLATION_ACTION}">{action}</a></td></tr></table></div>"#
     )
 }
 
@@ -509,84 +512,90 @@ pub fn settings_page(s: &Settings, sites: &[SiteData], default_download_dir: &st
         body.push_str(&format!("<div class=\"card\">{}</div>", escape(n)));
     }
     if private {
-        body.push_str("<div class=\"card\">This is a private window: changes here apply to this window only and are forgotten when it closes.</div>");
+        body.push_str("<div class=\"card\">Đây là cửa sổ ẩn danh: mọi thay đổi ở đây chỉ áp dụng cho cửa sổ này và sẽ tự xóa khi đóng.</div>");
     }
+
+    // 1. Bảo mật & Cô lập
     #[cfg(target_os = "android")]
     if crate::lab::regular() && !private {
         body.push_str(&isolation_card(crate::lab::isolated()));
     }
-    body.push_str("<h2>Appearance</h2><div class=\"card\"><table>");
+
+    // 2. Tìm kiếm & Khởi động
+    body.push_str("<h2>Tìm kiếm &amp; Khởi động</h2><div class=\"card\"><table>");
+    let engines: Vec<(&str, &str)> = SearchEngine::ALL.iter().map(|e| (e.id(), e.name())).collect();
+    body.push_str(&select_row("Công cụ tìm kiếm mặc định", "search_engine", &engines, s.search_engine.id()));
+    body.push_str(&toggle_row("Khôi phục phiên trước", "Tự mở lại các thẻ đã mở trước đó", "restore_session", s.restore_session));
+    body.push_str(&text_row("Trang chủ", "Mặc định là about:home của FireBrowser", "homepage", &s.homepage, 280));
+    body.push_str("</table></div>");
+
+    // 3. Giao diện & Hiển thị
+    body.push_str("<h2>Giao diện &amp; Hiển thị</h2><div class=\"card\"><table>");
     let themes: String = ThemeChoice::ALL
         .iter()
-        .map(|t| format!("<a class=\"toggle{}\" href=\"rabbithole://settings/set?key=theme&amp;value={}\">{}</a>", if *t == s.theme { " sel" } else { "" }, t.id(), ["System", "Light", "Dark"][*t as usize]))
+        .map(|t| format!("<a class=\"toggle{}\" href=\"rabbithole://settings/set?key=theme&amp;value={}\">{}</a>", if *t == s.theme { " sel" } else { "" }, t.id(), ["Hệ thống", "Sáng", "Tối"][*t as usize]))
         .collect();
-    body.push_str(&format!("<tr><td class=\"k\">Theme<br><span class=\"muted\" style=\"font-size:12px\">Pages that have a dark version show it too</span></td><td>{themes}</td></tr>"));
+    body.push_str(&format!("<tr><td class=\"k\">Chủ đề màu<br><span class=\"muted\" style=\"font-size:12px\">Chủ đề mùa đông bo tròn đồng bộ giao diện và trang web</span></td><td>{themes}</td></tr>"));
     let zooms: Vec<(String, String)> = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200].iter().map(|z| (format!("{:.2}", *z as f32 / 100.0), format!("{z}%"))).collect();
     let zref: Vec<(&str, &str)> = zooms.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
     let cur = format!("{:.2}", s.default_zoom);
     let cur = zref.iter().map(|(v, _)| *v).find(|v| *v == cur).unwrap_or("1.00").to_string();
-    body.push_str(&select_row("Default zoom", "default_zoom", &zref, &cur));
-    body.push_str(&toggle_row("Bookmarks bar", "Ctrl+Shift+B", "show_bookmarks_bar", s.show_bookmarks_bar));
-    body.push_str(&toggle_row("Smooth scrolling", "Animate wheel and keyboard scrolling", "smooth_scrolling", s.smooth_scrolling));
-    body.push_str(&toggle_row("Performance overlay", "Memory, CPU and frame rate over the page. Memory counts each process's own pages (PSS, with swapped pages); graphics memory is not included.", "performance_overlay", s.performance_overlay));
-    body.push_str(&toggle_row("Tiled rendering (experimental)", "Paints pages in tiles to scroll faster. Applies to tabs and pages opened after the change.", "tiled_rendering", s.tiled_rendering));
-    if cfg!(target_os = "android") {
-        body.push_str(&toggle_row("GPU compositing (experimental)", "Draws the window with OpenGL ES instead of copying it with the CPU. Takes effect after the browser returns from the background or restarts; falls back to the CPU by itself if the GPU fails.", "gpu_compositing", s.gpu_compositing));
-    }
+    body.push_str(&select_row("Mức thu phóng mặc định", "default_zoom", &zref, &cur));
+    body.push_str(&toggle_row("Thanh dấu trang", "Hiển thị nhanh các trang đã đánh dấu", "show_bookmarks_bar", s.show_bookmarks_bar));
+    body.push_str(&toggle_row("Cuộn mượt", "Tạo chuyển động cuộn trang êm ái", "smooth_scrolling", s.smooth_scrolling));
     body.push_str("</table></div>");
 
-    body.push_str("<h2>On startup</h2><div class=\"card\"><table>");
-    body.push_str(&toggle_row("Restore previous session", "Reopen the tabs that were open (also after a crash)", "restore_session", s.restore_session));
-    body.push_str(&text_row("Home page", "about:home is the built-in start page", "homepage", &s.homepage, 320));
-    body.push_str("</table></div>");
-
-    body.push_str("<h2>Search</h2><div class=\"card\"><table>");
-    let engines: Vec<(&str, &str)> = SearchEngine::ALL.iter().map(|e| (e.id(), e.name())).collect();
-    body.push_str(&select_row("Search engine used in the address bar", "search_engine", &engines, s.search_engine.id()));
-    body.push_str("</table></div>");
-
-    body.push_str("<h2>Content</h2><div class=\"card\"><table>");
-    body.push_str(&toggle_row("JavaScript", "Applies when a page is (re)loaded", "javascript", s.javascript));
-    body.push_str(&toggle_row("Images", "", "images", s.images));
-    body.push_str(&text_row("Preferred languages", "Sent to sites as Accept-Language", "accept_language", &s.accept_language, 260));
-    body.push_str("</table></div>");
-
-    body.push_str("<h2>Privacy</h2><div class=\"card\"><table>");
-    body.push_str(&toggle_row("Block ads and trackers", "Off by default. Reload open web pages to apply a change.", "block_trackers", s.block_trackers));
-    body.push_str(&toggle_row("Block third-party cookies", "Cross-site subresources get no cookies and cannot set any", "block_third_party_cookies", s.block_third_party_cookies));
-    body.push_str(&select_row("Cookie dialogs<br><span class=\"muted\" style=\"font-size:12px\">Answer European cookie-consent banners automatically</span>", "cookie_consent", &[("off", "Off (ask me)"), ("reject", "Auto-reject"), ("accept", "Auto-accept")], s.cookie_consent.id()));
-    body.push_str("<tr><td class=\"k\">Handled cookie dialogs</td><td><a class=\"toggle\" href=\"about:autocookies\">Log and per-site rules</a></td></tr>");
-    body.push_str("<tr><td class=\"k\">Clear browsing data</td><td><a class=\"toggle\" href=\"rabbithole://data/clear-history\">History</a><a class=\"toggle\" href=\"rabbithole://data/clear-cookies\">All cookies and site data</a><a class=\"toggle\" href=\"rabbithole://data/clear-cache\">Cache</a></td></tr>");
+    // 4. Quyền riêng tư & Chặn quảng cáo
+    body.push_str("<h2>Quyền riêng tư &amp; Chặn quảng cáo</h2><div class=\"card\"><table>");
+    body.push_str(&toggle_row("Chặn quảng cáo &amp; trình theo dõi", "Tải lại trang đang mở để áp dụng thay đổi", "block_trackers", s.block_trackers));
+    body.push_str(&toggle_row("Chặn cookie bên thứ ba", "Ngăn theo dõi chéo giữa các trang web", "block_third_party_cookies", s.block_third_party_cookies));
+    body.push_str(&select_row("Hộp thoại cookie<br><span class=\"muted\" style=\"font-size:12px\">Tự động xử lý bảng hỏi cookie trên trang web</span>", "cookie_consent", &[("off", "Tắt (hỏi tôi)"), ("reject", "Tự động từ chối"), ("accept", "Tự động đồng ý")], s.cookie_consent.id()));
+    body.push_str("<tr><td class=\"k\">Nhật ký hộp thoại cookie</td><td><a class=\"toggle\" href=\"about:autocookies\">Xem nhật ký &amp; quy tắc</a></td></tr>");
+    body.push_str("<tr><td class=\"k\">Xóa dữ liệu duyệt web</td><td><a class=\"toggle\" href=\"rabbithole://data/clear-history\">Lịch sử</a><a class=\"toggle\" href=\"rabbithole://data/clear-cookies\">Cookie &amp; dữ liệu trang</a><a class=\"toggle\" href=\"rabbithole://data/clear-cache\">Bộ nhớ đệm</a></td></tr>");
     body.push_str("</table></div>");
 
     body.push_str(&adblock_section_html(adblock, s.block_trackers));
     body.push_str(&overlay_section_html(overlays));
 
-    body.push_str("<h2>Downloads</h2><div class=\"card\"><table>");
+    // 5. Nội dung web & Tệp tải về
+    body.push_str("<h2>Nội dung web &amp; Tệp tải về</h2><div class=\"card\"><table>");
+    body.push_str(&toggle_row("JavaScript", "Áp dụng khi tải hoặc tải lại trang", "javascript", s.javascript));
+    body.push_str(&toggle_row("Hiển thị hình ảnh", "Tải hình ảnh trên trang web", "images", s.images));
+    body.push_str(&text_row("Ngôn ngữ ưu tiên", "Gửi tới trang web qua Accept-Language", "accept_language", &s.accept_language, 240));
     if cfg!(target_os = "android") && private {
-        body.push_str("<tr><td>Each download needs confirmation. Files saved to public Downloads remain after this window closes.</td></tr>");
+        body.push_str("<tr><td colspan=\"2\">Mỗi lượt tải trong cửa sổ ẩn danh cần xác nhận. Tệp lưu vào thư mục Downloads vẫn được giữ lại sau khi đóng.</td></tr>");
     } else {
-        let dir_help = format!("Empty: {}", escape(default_download_dir));
-        body.push_str(&text_row("Download folder", &dir_help, "download_dir", &s.download_dir, 320));
-        body.push_str(&toggle_row("Ask where to save each file", "", "ask_download", s.ask_download));
+        let dir_help = format!("Để trống: {}", escape(default_download_dir));
+        body.push_str(&text_row("Thư mục tải về", &dir_help, "download_dir", &s.download_dir, 280));
+        body.push_str(&toggle_row("Hỏi nơi lưu trước khi tải", "Chọn vị trí lưu cho từng tệp", "ask_download", s.ask_download));
     }
     body.push_str("</table></div>");
 
-    body.push_str("<h2>Site data</h2>");
+    // 6. Hiệu năng & Nâng cao
+    body.push_str("<h2>Hiệu năng &amp; Nâng cao</h2><div class=\"card\"><table>");
+    body.push_str(&toggle_row("Lớp phủ hiệu năng", "Hiển thị RAM, CPU và FPS trực tiếp trên trang", "performance_overlay", s.performance_overlay));
+    body.push_str(&toggle_row("Kết xuất theo ô (thử nghiệm)", "Vẽ trang theo từng ô giúp cuộn mượt hơn", "tiled_rendering", s.tiled_rendering));
+    if cfg!(target_os = "android") {
+        body.push_str(&toggle_row("Tăng tốc đồ họa GPU (thử nghiệm)", "Dùng OpenGL ES thay cho CPU; tự chuyển về CPU nếu thiết bị không tương thích", "gpu_compositing", s.gpu_compositing));
+    }
+    body.push_str("<tr><td class=\"k\">Giới thiệu FireBrowser</td><td><a class=\"toggle\" href=\"about:version\">Xem phiên bản &amp; thông tin</a></td></tr>");
+    body.push_str("</table></div>");
+
+    body.push_str("<h2>Dữ liệu theo từng trang web</h2>");
     if sites.is_empty() {
-        body.push_str("<div class=\"empty\">No site stores cookies or settings.</div>");
+        body.push_str("<div class=\"empty\">Chưa có trang web nào lưu cookie hoặc cài đặt riêng.</div>");
     } else {
         body.push_str("<ul>");
         for site in sites {
             let mut what = Vec::new();
             if site.cookies > 0 {
-                what.push(format!("{} cookie{}", site.cookies, if site.cookies == 1 { "" } else { "s" }));
+                what.push(format!("{} cookie", site.cookies));
             }
             if let Some(z) = site.zoom {
-                what.push(format!("zoom {:.0}%", z * 100.0));
+                what.push(format!("thu phóng {:.0}%", z * 100.0));
             }
             body.push_str(&format!(
-                "<li><span class=\"actions\"><a href=\"rabbithole://data/clear-site?{}\">clear</a></span><b>{}</b><span class=\"u\">{}</span>",
+                "<li><span class=\"actions\"><a href=\"rabbithole://data/clear-site?{}\">xóa</a></span><b>{}</b><span class=\"u\">{}</span>",
                 escape(&percent_encode(&site.host)),
                 escape(&site.host),
                 escape(&what.join(", "))
@@ -594,18 +603,18 @@ pub fn settings_page(s: &Settings, sites: &[SiteData], default_download_dir: &st
             for (origin, space, allowed) in &site.network {
                 use rabbithole_engine::net::local_network::AddressSpace;
                 let label = match space {
-                    AddressSpace::Local => "Local network",
-                    AddressSpace::Loopback => "This device",
+                    AddressSpace::Local => "Mạng nội bộ",
+                    AddressSpace::Loopback => "Thiết bị này",
                     AddressSpace::Public => continue,
                 };
                 let query = format!("origin={}&amp;feature={}", percent_encode(origin), space.feature());
                 let (state, allow) = match allowed {
-                    Some(true) => ("Allowed", String::new()),
-                    Some(false) => ("Blocked", String::new()),
-                    None => ("Not asked again until the browser restarts", format!("<a class=\"toggle\" href=\"rabbithole://data/allow-network?{query}\">Allow</a> ")),
+                    Some(true) => ("Đã cho phép", String::new()),
+                    Some(false) => ("Đã chặn", String::new()),
+                    None => ("Không hỏi lại cho đến khi khởi động lại", format!("<a class=\"toggle\" href=\"rabbithole://data/allow-network?{query}\">Cho phép</a> ")),
                 };
                 body.push_str(&format!(
-                    "<div>{allow}<a class=\"toggle\" href=\"rabbithole://data/reset-network?{query}\">Reset</a> {label} · {state} <span class=\"u\">{}</span></div>",
+                    "<div>{allow}<a class=\"toggle\" href=\"rabbithole://data/reset-network?{query}\">Đặt lại</a> {label} · {state} <span class=\"u\">{}</span></div>",
                     escape(origin)
                 ));
             }
@@ -613,8 +622,8 @@ pub fn settings_page(s: &Settings, sites: &[SiteData], default_download_dir: &st
         }
         body.push_str("</ul>");
     }
-    body.push_str("<p class=\"muted\">Settings are stored in <code>settings.txt</code> in the profile folder.</p>");
-    shell("Settings", &body)
+    body.push_str("<p class=\"muted\">Cài đặt được lưu trong tệp <code>settings.txt</code> của hồ sơ FireBrowser.</p>");
+    shell("Cài đặt", &body)
 }
 
 // ------------------------------------------------------------- autocookies
@@ -717,7 +726,7 @@ pub fn text_page(url: &str, text: &str) -> String {
 /// report (tab, session) keep their own.
 fn headline(kind: &str, text: &str) -> String {
     match kind {
-        "panic" | "native" | "exit" | "unexpected" => super::crash::report_words(kind, text)[0].trim_start_matches("RabbitHole ").to_string(),
+        "panic" | "native" | "exit" | "unexpected" => super::crash::report_words(kind, text)[0].trim_start_matches("FireBrowser ").to_string(),
         _ => kind.to_string(),
     }
 }
@@ -776,27 +785,27 @@ pub fn media_page(text: &str) -> String {
 /// `about:version`
 pub fn version_page(font_faces: usize, profile: &Profile, cookies: usize) -> String {
     let body = format!(
-        r#"<table>
-<tr><td>RabbitHole</td><td>{}</td></tr>
-<tr><td>Engine</td><td>rabbithole-engine {}</td></tr>
-<tr><td>Platform</td><td>{} {}</td></tr>
-<tr><td>Renderer processes</td><td>{}</td></tr>
-<tr><td>Font faces</td><td>{}</td></tr>
-<tr><td>Cookies</td><td>{}</td></tr>
-<tr><td>Profile</td><td>{}</td></tr>
-<tr><td>License</td><td><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></td></tr>
-</table>
-<p class="muted">A web browser written from scratch with its own HTML, CSS, layout, rasterizer and JavaScript engine.</p>
-<p><a href="https://rabbitholebrowser.org/">RabbitHole website</a> &middot; <a href="https://rhengine.com/">RHEngine website</a></p>
-<h2>Internal pages</h2>
+        r#"<div class="card"><table>
+<tr><td class="k">FireBrowser</td><td>{}</td></tr>
+<tr><td class="k">Nhân trình duyệt</td><td>FireBrowser Rust Engine {}</td></tr>
+<tr><td class="k">Nền tảng</td><td>{} {}</td></tr>
+<tr><td class="k">Tiến trình dựng trang</td><td>{}</td></tr>
+<tr><td class="k">Phông chữ</td><td>{}</td></tr>
+<tr><td class="k">Cookies</td><td>{}</td></tr>
+<tr><td class="k">Hồ sơ</td><td>{}</td></tr>
+<tr><td class="k">Giấy phép</td><td><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></td></tr>
+</table></div>
+<p class="muted">Trình duyệt web độc lập viết bằng Rust với nhân HTML5, CSS, Layout, đồ họa và JavaScript riêng.</p>
+<p><a class="toggle" href="https://github.com/NgocNam2006/FireBrowser">Kho mã nguồn FireBrowser trên GitHub</a></p>
+<h2>Trang nội bộ</h2>
 <ul>
-<li><a href="about:settings">about:settings</a></li>
-<li><a href="about:history">about:history</a></li>
-<li><a href="about:bookmarks">about:bookmarks</a></li>
-<li><a href="about:downloads">about:downloads</a></li>
-<li><a href="about:crashes">about:crashes</a></li>
-<li><a href="about:media">about:media</a></li>
-<li><a href="about:home">about:home</a></li>
+<li><a href="about:settings">about:settings (Cài đặt)</a></li>
+<li><a href="about:history">about:history (Lịch sử)</a></li>
+<li><a href="about:bookmarks">about:bookmarks (Dấu trang)</a></li>
+<li><a href="about:downloads">about:downloads (Tệp đã tải về)</a></li>
+<li><a href="about:crashes">about:crashes (Báo cáo lỗi)</a></li>
+<li><a href="about:media">about:media (Đa phương tiện)</a></li>
+<li><a href="about:home">about:home (Trang chủ)</a></li>
 </ul>"#,
         escape(&crate::gui::crash::version_label()),
         rabbithole_engine::VERSION,
@@ -807,7 +816,7 @@ pub fn version_page(font_faces: usize, profile: &Profile, cookies: usize) -> Str
         cookies,
         escape(&profile.dir.display().to_string())
     );
-    shell("About RabbitHole", &body)
+    shell("Giới thiệu FireBrowser", &body)
 }
 
 pub fn blank_page() -> String {
@@ -882,20 +891,20 @@ pub fn error_page(url: &str, error: &str) -> String {
         ErrorKind::Tls => (
             "⚠",
             "Your connection is not private".into(),
-            format!("RabbitHole could not establish a secure connection to <b>{host}</b>: its certificate or TLS setup was rejected. Attackers might be trying to intercept the connection, so the page was not loaded."),
+            format!("FireBrowser không thể thiết lập kết nối bảo mật tới <b>{host}</b>: chứng chỉ hoặc cấu hình TLS bị từ chối. Trang chưa được tải để bảo vệ bạn."),
             &["Check that your computer’s date and time are correct.", "The site may use an expired, self-signed or misconfigured certificate."],
         ),
-        ErrorKind::Offline => ("⌁", "You’re offline".into(), "The network is unreachable. RabbitHole will load the page when you retry with a working connection.".into(), &["Check cables, Wi‑Fi or mobile data.", "Check proxy or VPN settings."]),
+        ErrorKind::Offline => ("⌁", "Không có kết nối mạng".into(), "Không thể kết nối internet. FireBrowser sẽ tải trang ngay khi bạn thử lại với kết nối ổn định.".into(), &["Kiểm tra Wi‑Fi hoặc dữ liệu di động.", "Kiểm tra cài đặt proxy hoặc VPN."]),
         ErrorKind::Refused => ("✕", "This site can’t be reached".into(), format!("<b>{host}</b> refused to connect."), &["The server may be down or not accepting connections on this port."]),
         ErrorKind::Dropped => ("✕", "The connection was interrupted".into(), format!("The connection to <b>{host}</b> was cut before the page arrived."), &["Check your network connection and try again.", "Check proxy, firewall or VPN settings."]),
         ErrorKind::Timeout => ("◷", "This site took too long to respond".into(), format!("<b>{host}</b> did not answer in time."), &["The server may be overloaded; try again in a moment.", "Check your network connection."]),
-        ErrorKind::Blocked => ("⛔", "Blocked by the tracker blocker".into(), format!("<b>{host}</b> is on the list of known ad and tracking domains, so RabbitHole did not contact it."), &["You can turn off ad and tracker blocking in Settings."]),
+        ErrorKind::Blocked => ("⛔", "Đã chặn bởi trình chặn quảng cáo".into(), format!("<b>{host}</b> nằm trong danh sách tên miền quảng cáo/theo dõi nên FireBrowser đã chặn kết nối."), &["Bạn có thể tắt tính năng chặn quảng cáo trong Cài đặt."]),
         ErrorKind::Http(code) if code >= 500 => ("!", format!("Server error ({code})"), format!("<b>{host}</b> had a problem answering this request."), &["This is a problem with the site, not with your connection. Try again later."]),
         ErrorKind::Http(404) => ("?", "Page not found (404)".into(), format!("<b>{host}</b> has no page at this address."), &["Check the address, or go to the site’s home page."]),
         ErrorKind::Http(code) => ("!", format!("HTTP error {code}"), format!("<b>{host}</b> answered with status {code}."), &[]),
         ErrorKind::BadAddress => ("?", "Invalid address".into(), "The address could not be understood.".into(), &[]),
-        ErrorKind::Unsupported => ("?", "Can’t open this kind of address".into(), "RabbitHole does not support this URL scheme.".into(), &[]),
-        ErrorKind::Crashed => ("!", "This tab crashed".into(), format!("RabbitHole hit an internal error while showing <b>{host}</b> and stopped this tab; the rest of the browser is unaffected."), &["Reload the page to try again.", "If it keeps happening, the details below help to report the bug."]),
+        ErrorKind::Unsupported => ("?", "Không thể mở loại địa chỉ này".into(), "FireBrowser không hỗ trợ giao thức URL này.".into(), &[]),
+        ErrorKind::Crashed => ("!", "Thẻ này đã gặp sự cố".into(), format!("FireBrowser gặp lỗi nội bộ khi hiển thị <b>{host}</b> và đã dừng thẻ này; các thẻ khác không bị ảnh hưởng."), &["Tải lại trang để thử lại.", "Nếu lỗi tiếp diễn, thông tin bên dưới sẽ giúp báo cáo lỗi."]),
         ErrorKind::Other => ("!", "This page could not be loaded".into(), format!("Something went wrong while loading <b>{host}</b>."), &[]),
     };
     let tips: String = if tips.is_empty() { String::new() } else { format!("<ul style=\"list-style:disc;padding-left:20px\">{}</ul>", tips.iter().map(|t| format!("<li style=\"background:none;border:none;padding:2px\">{t}</li>")).collect::<String>()) };

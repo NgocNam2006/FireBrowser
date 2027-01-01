@@ -745,7 +745,7 @@ impl App {
             caret: self.url_field.caret,
             selection: if focused { self.url_field.selection() } else { None },
             focused,
-            placeholder: "Search or enter address",
+            placeholder: "Tìm kiếm hoặc nhập địa chỉ",
             emphasis: host,
             composed: self.composed_in(UiFocus::Url),
         };

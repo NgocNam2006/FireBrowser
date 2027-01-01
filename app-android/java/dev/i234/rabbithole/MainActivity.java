@@ -196,7 +196,7 @@ public class MainActivity extends RendererActivity {
                     : "Web pages and cross-site frames will run in isolated processes again.";
             AlertDialog dialog = new AlertDialog.Builder(this)
                     .setTitle(isolated ? "Turn off site isolation?" : "Turn on site isolation?")
-                    .setMessage(change + "\n\nRabbitHole will close. Unsaved work and active downloads "
+                    .setMessage(change + "\n\nFireBrowser sẽ đóng lại. Dữ liệu chưa lưu và lượt tải đang chạy "
                             + "may be lost. Reopen the app to apply the change.")
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(isolated ? "Turn off and close" : "Turn on and close", (d, button) -> {

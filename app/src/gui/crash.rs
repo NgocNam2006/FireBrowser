@@ -456,7 +456,7 @@ pub struct Report<'a> {
 /// Format a report as text.
 pub fn format_report(r: &Report) -> String {
     let mut s = String::new();
-    s.push_str("RabbitHole crash report\n");
+    s.push_str("FireBrowser crash report\n");
     let _ = writeln!(s, "kind: {}", r.kind);
     let _ = writeln!(s, "time: {}", utc_text(r.unix_secs));
     let _ = writeln!(s, "version: {} ({})", r.version, if r.revision.is_empty() { "unknown revision" } else { r.revision });
@@ -497,7 +497,7 @@ pub fn format_report(r: &Report) -> String {
 
 /// The text of the persisted event file: ring, current URL and memory.
 pub fn format_state(memory: &str) -> String {
-    let mut s = String::from("RabbitHole last known state\n");
+    let mut s = String::from("FireBrowser last known state\n");
     let _ = writeln!(s, "time: {}", utc_text(unix_now()));
     let _ = writeln!(s, "origin: {}", url_origin(&CURRENT_URL.to_string_lossy()));
     if !memory.is_empty() {
@@ -923,10 +923,10 @@ fn report_reasons(text: &str) -> impl Iterator<Item = i32> + '_ {
 /// "Crashed" is kept for failures of the app itself.
 pub fn report_words(kind: &str, text: &str) -> Vec<String> {
     if matches!(kind, "panic" | "native") || report_reasons(text).any(exit_reason_severe) {
-        return vec!["RabbitHole crashed".into()];
+        return vec!["FireBrowser gặp sự cố".into()];
     }
     // The last one fits beside the two buttons on a phone.
-    let mut words = vec!["RabbitHole closed unexpectedly".to_string(), "Closed unexpectedly".to_string(), "Unexpected exit".to_string()];
+    let mut words = vec!["FireBrowser đã đóng đột ngột".to_string(), "Đóng đột ngột".to_string(), "Thoát bất thường".to_string()];
     if let Some(reason) = report_reasons(text).find_map(exit_reason_words) {
         words.insert(0, format!("RabbitHole closed unexpectedly ({reason})"));
     }

@@ -799,35 +799,35 @@ impl App {
         let zoom = self.tab().map(|t| t.zoom).unwrap_or(1.0);
         let page_external = self.tab().and_then(|t| t.current_url.as_ref()).and_then(|u| external::external_url(&u.to_string())).is_some();
         let mut items = vec![
-            MenuItem::new("New tab", Action::NewTab).key("Ctrl+T"),
-            MenuItem::new("New window", Action::NewWindow).key("Ctrl+N"),
-            MenuItem::new("New private window", Action::NewPrivateWindow).key("Ctrl+Shift+N"),
-            MenuItem::new("Reopen closed tab", Action::ReopenClosedTab).key("Ctrl+Shift+T").disabled(self.closed.len() == 0),
-            MenuItem::new("History", Action::History).key("Ctrl+H").sep(),
-            MenuItem::new("Downloads", Action::Downloads).key("Ctrl+J"),
-            MenuItem::new("Bookmarks", Action::Bookmarks).key("Ctrl+Shift+O"),
-            MenuItem::new(if self.settings.show_bookmarks_bar { "Hide bookmarks bar" } else { "Show bookmarks bar" }, Action::ToggleBookmarksBar).key("Ctrl+Shift+B"),
-            MenuItem::new(&format!("Zoom in ({}%)", (zoom * 100.0).round()), Action::ZoomIn).key("Ctrl++").sep(),
-            MenuItem::new("Zoom out", Action::ZoomOut).key("Ctrl+-"),
-            MenuItem::new("Reset zoom", Action::ZoomReset).key("Ctrl+0"),
-            MenuItem::new("Find in page", Action::Find).key("Ctrl+F").sep(),
-            MenuItem::new("Save page as PDF…", Action::PrintPdf).key("Ctrl+P"),
-            MenuItem::new("Reader view", Action::ReaderView).key("F9").disabled(!self.reader_available()),
-            MenuItem::new("Page text", Action::ViewText),
-            MenuItem::new("Open in default browser", Action::OpenInDefaultBrowser).key("Ctrl+Shift+X").disabled(!page_external),
-            MenuItem::new("Developer tools", Action::ToggleDevtools).key("F12"),
-            MenuItem::new(if self.settings.javascript { "Disable JavaScript" } else { "Enable JavaScript" }, Action::ToggleJavaScript).sep(),
+            MenuItem::new("Thẻ mới", Action::NewTab).key("Ctrl+T"),
+            MenuItem::new("Cửa sổ mới", Action::NewWindow).key("Ctrl+N"),
+            MenuItem::new("Cửa sổ ẩn danh mới", Action::NewPrivateWindow).key("Ctrl+Shift+N"),
+            MenuItem::new("Mở lại thẻ vừa đóng", Action::ReopenClosedTab).key("Ctrl+Shift+T").disabled(self.closed.len() == 0),
+            MenuItem::new("Lịch sử", Action::History).key("Ctrl+H").sep(),
+            MenuItem::new("Tệp đã tải về", Action::Downloads).key("Ctrl+J"),
+            MenuItem::new("Dấu trang", Action::Bookmarks).key("Ctrl+Shift+O"),
+            MenuItem::new(if self.settings.show_bookmarks_bar { "Ẩn thanh dấu trang" } else { "Hiện thanh dấu trang" }, Action::ToggleBookmarksBar).key("Ctrl+Shift+B"),
+            MenuItem::new(&format!("Phóng to ({}%)", (zoom * 100.0).round()), Action::ZoomIn).key("Ctrl++").sep(),
+            MenuItem::new("Thu nhỏ", Action::ZoomOut).key("Ctrl+-"),
+            MenuItem::new("Đặt lại thu phóng", Action::ZoomReset).key("Ctrl+0"),
+            MenuItem::new("Tìm trong trang", Action::Find).key("Ctrl+F").sep(),
+            MenuItem::new("Lưu trang dưới dạng PDF…", Action::PrintPdf).key("Ctrl+P"),
+            MenuItem::new("Chế độ đọc", Action::ReaderView).key("F9").disabled(!self.reader_available()),
+            MenuItem::new("Văn bản trang", Action::ViewText),
+            MenuItem::new("Mở trong trình duyệt mặc định", Action::OpenInDefaultBrowser).key("Ctrl+Shift+X").disabled(!page_external),
+            MenuItem::new("Công cụ nhà phát triển", Action::ToggleDevtools).key("F12"),
+            MenuItem::new(if self.settings.javascript { "Tắt JavaScript" } else { "Bật JavaScript" }, Action::ToggleJavaScript).sep(),
             self.ads_menu_item(),
             self.autoplay_menu_item(),
         ];
         items.extend(self.overlay_menu_items());
         items.extend([
-            MenuItem::new(&format!("Cookie dialogs: {}", self.settings.cookie_consent.label()), Action::CycleCookieConsent).key("click to change").sep(),
-            MenuItem::new("Handled cookie dialogs…", Action::AutoCookies),
-            MenuItem::new(&format!("Theme: {}", self.settings.theme.name()), Action::CycleTheme).key("click to change").sep(),
-            MenuItem::new("Settings", Action::Settings).key("Ctrl+,"),
-            MenuItem::new("About RabbitHole", Action::About),
-            MenuItem::new("Quit", Action::Quit).key("Ctrl+Q").sep(),
+            MenuItem::new(&format!("Hộp thoại cookie: {}", self.settings.cookie_consent.label()), Action::CycleCookieConsent).key("chạm để đổi").sep(),
+            MenuItem::new("Nhật ký hộp thoại cookie…", Action::AutoCookies),
+            MenuItem::new(&format!("Chủ đề: {}", self.settings.theme.name()), Action::CycleTheme).key("chạm để đổi").sep(),
+            MenuItem::new("Cài đặt", Action::Settings).key("Ctrl+,"),
+            MenuItem::new("Giới thiệu FireBrowser", Action::About),
+            MenuItem::new("Thoát", Action::Quit).key("Ctrl+Q").sep(),
         ]);
         if chrome.mobile {
             // On a phone the end of the menu is a long way down.
@@ -837,13 +837,13 @@ impl App {
                 if let Some(history) = items.iter_mut().find(|i| i.action == Action::History) { history.separator_before = false; }
                 if let Some(next) = items.iter_mut().find(|i| i.action == Action::Settings) { next.separator_before = true; }
             }
-            let label = if self.is_bookmarked() { "Remove bookmark" } else { "Bookmark this page" };
+            let label = if self.is_bookmarked() { "Bỏ dấu trang" } else { "Đánh dấu trang này" };
             items.insert(6, MenuItem::new(label, Action::ToggleBookmark));
             if cfg!(target_os = "android") {
-                items.insert(7, MenuItem::new("Share…", Action::SharePage));
-                items.insert(8, MenuItem::new("Open with…", Action::OpenWith));
+                items.insert(7, MenuItem::new("Chia sẻ…", Action::SharePage));
+                items.insert(8, MenuItem::new("Mở bằng…", Action::OpenWith));
                 if !self.options.private {
-                    items.insert(9, MenuItem::new("Add to home screen", Action::AddToHomeScreen).disabled(self.active_web_site().is_none()));
+                    items.insert(9, MenuItem::new("Thêm vào màn hình chính", Action::AddToHomeScreen).disabled(self.active_web_site().is_none()));
                 }
                 android_window_items(&mut items, self.options.private);
             }
@@ -917,7 +917,7 @@ impl App {
                 let _ = proxy.send_event(UserEvent::Task(Box::new(move |app: &mut App| {
                     if default_is_us {
                         app.clipboard_set(&url);
-                        app.set_status("RabbitHole is the default browser; the address was copied instead");
+                        app.set_status("FireBrowser đang là trình duyệt mặc định; đã sao chép địa chỉ");
                     } else {
                         match result {
                             Ok(()) => app.set_status("Opened in the default browser"),

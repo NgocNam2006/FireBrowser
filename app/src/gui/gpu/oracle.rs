@@ -1420,7 +1420,7 @@ mod overlays {
     fn toasts_are_patched_and_leave_when_gone() {
         let _serial = super::super::ui::serial_counts();
         let mut app = app_with_page("gpu-ov-toast");
-        app.push_toast("RabbitHole did not close properly last time".into());
+        app.push_toast("FireBrowser đóng đột ngột lần trước".into());
         app.push_toast("A second one".into());
         scroll_to(&mut app, 100.0);
         assert_eq!(same_as_cpu(&mut app, "two toasts").len(), 1);

@@ -1,17 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
   <defs>
-    <linearGradient id="fbGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FF7A2F" />
-      <stop offset="55%" stop-color="#F44321" />
-      <stop offset="100%" stop-color="#C62828" />
+    <linearGradient id="fbWinterBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#142942" />
+      <stop offset="100%" stop-color="#0B1626" />
     </linearGradient>
-    <linearGradient id="fbCore" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#FFE066" />
-      <stop offset="100%" stop-color="#FF9800" />
+    <linearGradient id="fbFlame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFB74D" />
+      <stop offset="50%" stop-color="#F97316" />
+      <stop offset="100%" stop-color="#DC2626" />
+    </linearGradient>
+    <linearGradient id="fbGlobe" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BAE6FD" />
+      <stop offset="100%" stop-color="#0284C7" />
     </linearGradient>
   </defs>
-  <circle cx="90" cy="90" r="82" fill="#1C1917" stroke="#FF6B2B" stroke-opacity="0.35" stroke-width="3" />
-  <path d="M90 26 C64 56 44 78 44 108 C44 134 65 154 90 154 C115 154 136 134 136 108 C136 78 116 56 90 26 Z" fill="url(#fbGlow)" />
-  <path d="M90 64 C76 82 66 96 66 113 C66 127 77 138 90 138 C103 138 114 127 114 113 C114 96 104 82 90 64 Z" fill="url(#fbCore)" />
-  <circle cx="90" cy="116" r="10" fill="#FFF8E1" fill-opacity="0.88" />
+  <rect x="10" y="10" width="160" height="160" rx="44" fill="url(#fbWinterBg)" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="3" />
+  <circle cx="104" cy="96" r="40" fill="url(#fbGlobe)" fill-opacity="0.32" stroke="#38BDF8" stroke-width="3" />
+  <path d="M68 96 C68 74 84 58 104 58 M104 134 C124 134 140 118 140 96" fill="none" stroke="#BAE6FD" stroke-width="2.5" />
+  <path d="M78 30 C52 56 34 80 34 108 C34 134 55 152 82 152 C102 152 118 141 124 126 C108 134 88 128 80 114 C72 100 78 80 96 68 C84 62 76 48 78 30 Z" fill="url(#fbFlame)" />
+  <path d="M76 66 C63 82 54 96 54 112 C54 126 65 137 80 137 C90 137 98 131 102 123 C91 126 80 121 76 111 C72 101 77 88 86 79 C80 76 77 72 76 66 Z" fill="#FDE047" />
 </svg>

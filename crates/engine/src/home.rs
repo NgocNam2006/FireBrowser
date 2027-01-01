@@ -1,4 +1,4 @@
-//! Trang mở đầu `about:home` thuần của FireBrowser.
+//! Trang mở đầu `about:home` thuần FireBrowser (Chủ đề Mùa Đông bo tròn).
 
 pub const HOME_HTML: &str = concat!(
     r#"<!DOCTYPE html>
@@ -11,84 +11,84 @@ pub const HOME_HTML: &str = concat!(
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    background: #121418;
-    color: #f4f5f7;
+    background: #0b1626;
+    color: #eff6ff;
     font-family: "RabbitHole UI", system-ui, -apple-system, sans-serif;
   }
   .hero {
     text-align: center;
-    padding: 44px 20px 24px 20px;
+    padding: 40px 20px 22px 20px;
   }
   .hero svg {
     display: block;
-    width: 112px;
-    height: 112px;
-    margin: 0 auto 16px auto;
+    width: 108px;
+    height: 108px;
+    margin: 0 auto 14px auto;
   }
   .hero h1 {
     font-family: "RabbitHole Display", "RabbitHole UI", sans-serif;
-    font-size: 36px;
+    font-size: 34px;
     font-weight: 700;
     margin: 0 0 8px 0;
-    letter-spacing: -0.5px;
+    letter-spacing: -0.4px;
     color: #ffffff;
   }
   .hero p {
     margin: 0 auto;
     max-width: 440px;
-    font-size: 15px;
+    font-size: 14.5px;
     line-height: 1.5;
-    color: #a4acb8;
+    color: #9ec0df;
   }
   .badge {
     display: inline-block;
-    background: #1e2229;
-    color: #ff8a50;
-    border: 1px solid #352924;
-    padding: 5px 14px;
+    background: #13253d;
+    color: #7dd3fc;
+    border: 1px solid #26476d;
+    padding: 5px 16px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
-    margin-top: 16px;
+    margin-top: 14px;
   }
   main {
     max-width: 680px;
     margin: 0 auto;
-    padding: 8px 18px 36px 18px;
+    padding: 6px 18px 36px 18px;
   }
   .search-box {
     display: flex;
-    background: #1c2026;
-    border: 1px solid #2c323c;
-    border-radius: 26px;
-    padding: 6px 8px 6px 18px;
-    margin: 8px 0 24px 0;
+    background: #13253d;
+    border: 1px solid #294c73;
+    border-radius: 999px;
+    padding: 6px 8px 6px 20px;
+    margin: 8px 0 22px 0;
   }
   .search-box input {
     flex: 1;
     border: none;
     outline: none;
     background: transparent;
-    color: #f4f5f7;
+    color: #eff6ff;
     font-size: 15px;
     padding: 8px 4px;
   }
   .search-box button {
     border: none;
-    border-radius: 20px;
-    background: #f45c24;
+    border-radius: 999px;
+    background: #0284c7;
     color: #ffffff;
     font-size: 14px;
     font-weight: 600;
-    padding: 10px 18px;
+    padding: 10px 20px;
   }
   .section-title {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.6px;
-    color: #8b94a3;
-    margin: 22px 0 12px 4px;
+    letter-spacing: 0.7px;
+    color: #7ea3c7;
+    margin: 20px 0 10px 6px;
   }
   .shortcuts {
     display: flex;
@@ -101,44 +101,44 @@ pub const HOME_HTML: &str = concat!(
     padding: 6px;
     text-decoration: none;
     text-align: center;
-    color: #eef1f5;
+    color: #eff6ff;
   }
   .shortcut-inner {
-    background: #1a1e24;
-    border: 1px solid #282e38;
-    border-radius: 16px;
+    background: #122338;
+    border: 1px solid #233f60;
+    border-radius: 22px;
     padding: 14px 8px;
   }
   .shortcut-icon {
     display: inline-block;
-    width: 42px;
-    height: 42px;
-    line-height: 42px;
-    border-radius: 21px;
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+    border-radius: 22px;
     font-size: 18px;
     font-weight: 700;
     margin-bottom: 8px;
     color: #ffffff;
   }
-  .ic-google { background: #4285f4; }
-  .ic-brave { background: #f45c24; }
-  .ic-bing { background: #00897b; }
-  .ic-github { background: #3b4252; }
+  .ic-google { background: #2563eb; }
+  .ic-brave { background: #f97316; }
+  .ic-bing { background: #0ea5e9; }
+  .ic-github { background: #334155; }
   .shortcut-label {
     display: block;
     font-size: 13px;
     font-weight: 500;
-    color: #e6eaf0;
+    color: #e2f0fd;
   }
   .shield-pill {
     text-align: center;
-    background: #17241e;
-    border: 1px solid #244734;
-    color: #6ee7a0;
-    border-radius: 16px;
-    padding: 12px 16px;
+    background: #102a3d;
+    border: 1px solid #21577a;
+    color: #7dd3fc;
+    border-radius: 999px;
+    padding: 12px 18px;
     margin: 20px 0;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 500;
   }
   .cards {
@@ -151,10 +151,10 @@ pub const HOME_HTML: &str = concat!(
     padding: 6px;
   }
   .card {
-    background: #1a1e24;
-    border: 1px solid #282e38;
-    border-radius: 16px;
-    padding: 14px 16px;
+    background: #122338;
+    border: 1px solid #233f60;
+    border-radius: 20px;
+    padding: 16px 18px;
     height: 100%;
   }
   .card h3 {
@@ -165,16 +165,29 @@ pub const HOME_HTML: &str = concat!(
   .card p {
     margin: 0;
     font-size: 13px;
-    line-height: 1.45;
-    color: #9aa3b2;
+    line-height: 1.48;
+    color: #9ec0df;
   }
-  a { color: #ff8a50; text-decoration: none; }
+  a { color: #38bdf8; text-decoration: none; }
   .footer {
     margin-top: 28px;
     font-size: 12px;
-    color: #7d8696;
+    color: #7898b8;
     text-align: center;
     line-height: 1.6;
+  }
+  @media (prefers-color-scheme: light) {
+    body { background: #f3f8fd; color: #0f2438; }
+    .hero h1 { color: #0f2438; }
+    .hero p { color: #4a6782; }
+    .badge { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+    .search-box { background: #ffffff; border-color: #bae6fd; }
+    .search-box input { color: #0f2438; }
+    .shortcut-inner, .card { background: #ffffff; border-color: #cfe3f5; }
+    .shortcut-label, .card h3 { color: #0f2438; }
+    .card p { color: #4a6782; }
+    .shield-pill { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+    a { color: #0284c7; }
   }
   @media (max-width: 520px) {
     .shortcut { width: 50%; }
@@ -188,14 +201,14 @@ pub const HOME_HTML: &str = concat!(
     include_str!("home-symbol.svg"),
     r#"
   <h1>FireBrowser</h1>
-  <p>Nhanh gọn, độc lập bằng Rust, chặn quảng cáo và bảo vệ quyền riêng tư của bạn.</p>
-  <span class="badge" id="build-version">v"#,
+  <p>Giao diện mùa đông êm dịu, duyệt web nhanh bằng Rust và bảo vệ quyền riêng tư tối đa.</p>
+  <span class="badge" id="build-version">FireBrowser v"#,
     include_str!(concat!(env!("OUT_DIR"), "/home-version.txt")),
     r#"</span>
 </div>
 <main>
   <form class="search-box" action="https://www.google.com/search" method="get">
-    <input type="text" name="q" placeholder="Tìm kiếm với Google hoặc nhập địa chỉ..." autocomplete="off">
+    <input type="text" name="q" placeholder="Tìm kiếm hoặc nhập địa chỉ web..." autocomplete="off">
     <button type="submit">Tìm</button>
   </form>
 
@@ -229,24 +242,24 @@ pub const HOME_HTML: &str = concat!(
 
   <div class="shield-pill">Bạn đã được bảo vệ &middot; Chặn quảng cáo &amp; cô lập tiến trình đang bật</div>
 
-  <div class="section-title">Điểm nổi bật</div>
+  <div class="section-title">Tính năng FireBrowser</div>
   <div class="cards">
     <div class="card-wrap">
       <div class="card">
         <h3>Nhân trình duyệt Rust</h3>
-        <p>Tích hợp bộ đọc HTML5, CSS, Layout, JavaScript JIT, WebAssembly và đồ họa độc lập.</p>
+        <p>Tích hợp HTML5, CSS, Layout, JavaScript JIT, WebAssembly và đồ họa độc lập.</p>
       </div>
     </div>
     <div class="card-wrap">
       <div class="card">
-        <h3>Riêng tư &amp; An toàn</h3>
-        <p>Tách biệt tiến trình dựng trang trên Android, chặn quảng cáo và trình theo dõi ngay từ lõi.</p>
+        <h3>Riêng tư &amp; Cô lập</h3>
+        <p>Tiến trình dựng trang tách biệt trên Android, chặn quảng cáo và trình theo dõi.</p>
       </div>
     </div>
   </div>
 
   <p class="footer">
-    FireBrowser &middot; Mã nguồn mở <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a><br>
+    FireBrowser &middot; Giấy phép <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a><br>
     <a href="https://github.com/NgocNam2006/FireBrowser">NgocNam2006/FireBrowser</a>
   </p>
 </main>
