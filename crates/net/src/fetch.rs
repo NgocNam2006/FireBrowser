@@ -1502,7 +1502,7 @@ impl Default for Fetcher {
             auth_prompt: None,
             top_page: None,
             framed: false,
-            accept_language: "es-ES,es;q=0.9,en;q=0.8".into(),
+            accept_language: "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7".into(),
             block_trackers: true,
             blocked_requests: Arc::new(AtomicU64::new(0)),
             orb: crate::orb::enabled_by_env(),
@@ -2339,11 +2339,16 @@ impl Fetcher {
     fn build_headers(&self, req: &Request, redirect: &RedirectHeaders, site: Option<&'static str>, origin_header: Option<String>, referer: Option<String>, body: Option<&Body>, cookie: Option<String>, credentialed: bool) -> Vec<(String, RequestHeaderValue)> {
         let mut h: Vec<(String, RequestHeaderValue)> = Vec::with_capacity(20);
         let mode = req.metadata_mode.or_else(|| req.mode.map(|m| m.as_str())).unwrap_or(default_mode(req.dest));
+        let is_cws = req.url.host.as_deref().is_some_and(|host| {
+            host.eq_ignore_ascii_case("chromewebstore.google.com")
+                || host.eq_ignore_ascii_case("chrome.google.com")
+                || host.ends_with(".chromewebstore.google.com")
+        });
         if self.header_profile == HeaderProfile::Browser {
             let brand = crate::ua_hints::default_sec_ch_ua();
             h.push(("sec-ch-ua".into(), brand.into()));
-            h.push(("sec-ch-ua-mobile".into(), mobile_hint().into()));
-            h.push(("sec-ch-ua-platform".into(), platform_name().into()));
+            h.push(("sec-ch-ua-mobile".into(), if is_cws { "?0" } else { mobile_hint() }.into()));
+            h.push(("sec-ch-ua-platform".into(), if is_cws { "\"Linux\"" } else { platform_name() }.into()));
         }
         if req.dest.is_navigation() {
             h.push(("Upgrade-Insecure-Requests".into(), "1".into()));
@@ -2360,7 +2365,12 @@ impl Fetcher {
                 h.push(("Content-Type".into(), content_type));
             }
         }
-        h.push(("User-Agent".into(), self.user_agent.clone().into()));
+        let effective_ua = if is_cws {
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+        } else {
+            self.user_agent.as_str()
+        };
+        h.push(("User-Agent".into(), effective_ua.into()));
         h.push(("Accept".into(), default_accept(req.dest).into()));
         // Fetch Metadata goes only to potentially trustworthy URLs.
         if let Some(site) = site {
@@ -2704,7 +2714,17 @@ impl Fetcher {
             h.push(("Access-Control-Request-Headers".into(), unsafe_headers.join(",").into()));
         }
         h.push(("Origin".into(), origin.into()));
-        h.push(("User-Agent".into(), self.user_agent.clone().into()));
+        let chrome_store_ua = url.host.as_deref().is_some_and(|host| {
+            host.eq_ignore_ascii_case("chromewebstore.google.com")
+                || host.eq_ignore_ascii_case("chrome.google.com")
+                || host.ends_with(".chromewebstore.google.com")
+        });
+        let effective_ua = if chrome_store_ua {
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+        } else {
+            self.user_agent.as_str()
+        };
+        h.push(("User-Agent".into(), effective_ua.into()));
         if sends_fetch_metadata(url) {
             h.push(("Sec-Fetch-Mode".into(), "cors".into()));
             h.push(("Sec-Fetch-Site".into(), worse_site(req.navigation_redirect.as_ref().map(|context| context.site).unwrap_or("none"), fetch_site(req.client(), url)).into()));
@@ -3713,10 +3733,15 @@ pub(crate) fn fetch_site(client: &Initiator, url: &Url) -> &'static str {
 pub fn browser_headers(dest: Destination, method: &str, url: &Url, client: &Initiator, accept_language: &str) -> Vec<(String, String)> {
     let mut h: Vec<(String, String)> = Vec::with_capacity(12);
     let mut push = |k: &str, v: &str| h.push((k.to_string(), v.to_string()));
+    let is_cws = url.host.as_deref().is_some_and(|host| {
+        host.eq_ignore_ascii_case("chromewebstore.google.com")
+            || host.eq_ignore_ascii_case("chrome.google.com")
+            || host.ends_with(".chromewebstore.google.com")
+    });
     let brand = crate::ua_hints::default_sec_ch_ua();
     push("sec-ch-ua", &brand);
-    push("sec-ch-ua-mobile", mobile_hint());
-    push("sec-ch-ua-platform", platform_name());
+    push("sec-ch-ua-mobile", if is_cws { "?0" } else { mobile_hint() });
+    push("sec-ch-ua-platform", if is_cws { "\"Linux\"" } else { platform_name() });
     let accept = default_accept(dest);
     let mode = default_mode(dest);
     if dest.is_navigation() {

@@ -2481,6 +2481,20 @@ impl App {
                 let mut items = pages::load_extensions(&self.profile.dir);
                 let mut notice: Option<String> = None;
                 match path.as_str() {
+                    "pick-file" => {
+                        #[cfg(target_os = "android")]
+                        {
+                            if android::pick_extension_file() {
+                                notice = Some("Đang mở trình chọn tệp trên thiết bị để nhập tiện ích (.crx / .zip / .js)...".to_string());
+                            } else {
+                                notice = Some("Không thể mở trình chọn tệp trên thiết bị.".to_string());
+                            }
+                        }
+                        #[cfg(not(target_os = "android"))]
+                        {
+                            notice = Some("Tính năng nhập tệp tiện ích trực tiếp khả dụng trên Android.".to_string());
+                        }
+                    }
                     "install-chrome" => {
                         let raw_id = qv("id").unwrap_or_default();
                         if let Some(ext_id) = pages::extract_chrome_extension_id(&raw_id) {

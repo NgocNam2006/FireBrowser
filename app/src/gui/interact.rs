@@ -813,6 +813,7 @@ impl App {
             MenuItem::new("Tìm trong trang", Action::Find).key("Ctrl+F").sep(),
             MenuItem::new("Lưu trang dưới dạng PDF…", Action::PrintPdf).key("Ctrl+P"),
             MenuItem::new("Chế độ đọc", Action::ReaderView).key("F9").disabled(!self.reader_available()),
+            MenuItem::new("Dịch trang này (Google Dịch)", Action::TranslatePage).disabled(!page_external),
             MenuItem::new("Văn bản trang", Action::ViewText),
             MenuItem::new("Mở trong trình duyệt mặc định", Action::OpenInDefaultBrowser).key("Ctrl+Shift+X").disabled(!page_external),
             MenuItem::new("Công cụ nhà phát triển", Action::ToggleDevtools).key("F12"),
@@ -841,11 +842,15 @@ impl App {
             }
             let label = if self.is_bookmarked() { "Bỏ dấu trang" } else { "Đánh dấu trang này" };
             items.insert(6, MenuItem::new(label, Action::ToggleBookmark));
+            if let Some(at) = items.iter().position(|i| i.action == Action::TranslatePage) {
+                let tr = items.remove(at);
+                items.insert(7, tr);
+            }
             if cfg!(target_os = "android") {
-                items.insert(7, MenuItem::new("Chia sẻ…", Action::SharePage));
-                items.insert(8, MenuItem::new("Mở bằng…", Action::OpenWith));
+                items.insert(8, MenuItem::new("Chia sẻ…", Action::SharePage));
+                items.insert(9, MenuItem::new("Mở bằng…", Action::OpenWith));
                 if !self.options.private {
-                    items.insert(9, MenuItem::new("Thêm vào màn hình chính", Action::AddToHomeScreen).disabled(self.active_web_site().is_none()));
+                    items.insert(10, MenuItem::new("Thêm vào màn hình chính", Action::AddToHomeScreen).disabled(self.active_web_site().is_none()));
                 }
                 android_window_items(&mut items, self.options.private);
             }
@@ -1094,6 +1099,15 @@ impl App {
             Action::Settings => self.navigate_tab(idx, "about:settings", true),
             Action::Extensions => self.navigate_tab(idx, "about:extensions", true),
             Action::CheckUpdates => self.navigate_tab(idx, "about:update", true),
+            Action::TranslatePage => {
+                if let Some(u) = self.tab().and_then(|t| t.current_url.as_ref()).and_then(|u| external::external_url(&u.to_string())) {
+                    let encoded = super::pages::percent_encode(&u);
+                    let target = format!("https://translate.google.com/translate?sl=auto&tl=vi&u={encoded}");
+                    self.navigate_tab(idx, &target, true);
+                } else {
+                    self.set_status("Chỉ dịch được trang web http/https");
+                }
+            }
             Action::About => self.navigate_tab(idx, "about:version", true),
             Action::ZoomIn => self.set_zoom(self.tab().map(|t| t.zoom).unwrap_or(1.0) + 0.1),
             Action::ZoomOut => self.set_zoom(self.tab().map(|t| t.zoom).unwrap_or(1.0) - 0.1),

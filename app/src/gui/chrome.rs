@@ -331,6 +331,7 @@ pub enum Action {
     About,
     Extensions,
     CheckUpdates,
+    TranslatePage,
     ToggleJavaScript,
     /// The next color theme (system → light → dark).
     CycleTheme,

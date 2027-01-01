@@ -1337,6 +1337,14 @@ pub fn install_ota_apk(url: &str) -> bool {
     .unwrap_or(false)
 }
 
+/// Open Android's native file picker to import an extension file (.crx/.zip/.js/.user.js).
+pub fn pick_extension_file() -> bool {
+    with_activity(|env, a| {
+        env.call_method(a, jni_str!("pickExtensionFile"), jni_sig!("()Z"), &[])?.z()
+    })
+    .unwrap_or(false)
+}
+
 /// What `MainActivity.nativeNight` said last (the native configuration keeps
 /// the mode the activity started in): 0 nothing yet, 1 light, 2 dark.
 static NIGHT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);

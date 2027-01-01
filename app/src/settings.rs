@@ -48,7 +48,7 @@ impl SearchEngine {
         match self {
             // The HTML endpoint works without JavaScript.
             SearchEngine::DuckDuckGo => format!("https://duckduckgo.com/html/?q={encoded_query}"),
-            SearchEngine::Google => format!("https://www.google.com/search?q={encoded_query}"),
+            SearchEngine::Google => format!("https://www.google.com/search?hl=vi&gl=vn&q={encoded_query}"),
             SearchEngine::Bing => format!("https://www.bing.com/search?q={encoded_query}"),
             SearchEngine::Brave => format!("https://search.brave.com/search?q={encoded_query}"),
             SearchEngine::Startpage => format!("https://www.startpage.com/do/search?q={encoded_query}"),
@@ -157,7 +157,7 @@ impl Default for Settings {
             download_dir: String::new(),
             ask_download: false,
             theme: ThemeChoice::System,
-            accept_language: "es-ES,es;q=0.9,en;q=0.8".into(),
+            accept_language: "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7".into(),
             show_bookmarks_bar: false,
             smooth_scrolling: true,
             cookie_consent: ConsentMode::Off,

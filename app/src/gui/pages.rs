@@ -1084,26 +1084,21 @@ pub fn extensions_page(items: &[ExtensionEntry], notice: Option<&str>) -> String
     }
 
     body.push_str(
-        r#"<h2>Cài từ Cửa hàng Chrome (Chrome Web Store)</h2>
+        r#"<h2>Cửa hàng Chrome (Chrome Web Store)</h2>
 <div class="card">
-  <p class="muted">Dán liên kết tiện ích từ Cửa hàng Chrome hoặc mã ID 32 ký tự để tải gói CRX vào FireBrowser.</p>
+  <p class="muted">FireBrowser đã bật chế độ tương thích Chrome Desktop cho Cửa hàng Chrome. Bạn có thể duyệt trực tiếp hoặc dán liên kết/mã ID 32 ký tự để cài gói CRX.</p>
+  <p style="margin:10px 0 12px"><a class="toggle" href="https://chromewebstore.google.com/?hl=vi">Mở Cửa hàng Chrome</a></p>
   <form action="rabbithole://ext/install-chrome" method="get">
     <input type="text" name="id" placeholder="URL Chrome Web Store hoặc ID (32 ký tự)" style="width:320px">
     <input type="text" name="name" placeholder="Tên hiển thị (tùy chọn)" style="width:200px">
     <input type="submit" value="Cài từ Chrome Store">
   </form>
-  <p style="margin-top:10px"><a class="toggle" href="https://chromewebstore.google.com/">Mở Cửa hàng Chrome</a></p>
 </div>
 
-<h2>Thêm tiện ích từ bên ngoài</h2>
+<h2>Nhập tiện ích từ tệp trên máy</h2>
 <div class="card">
-  <p class="muted">Hỗ trợ URL tệp <code>.user.js</code>, <code>.js</code>, <code>.crx</code> hoặc dán trực tiếp mã tiện ích.</p>
-  <form action="rabbithole://ext/install-external" method="get">
-    <input type="text" name="name" placeholder="Tên tiện ích" style="width:220px">
-    <input type="text" name="url" placeholder="URL tệp tiện ích (https://...)" style="width:300px"><br>
-    <textarea name="code" rows="3" placeholder="Hoặc dán trực tiếp mã JavaScript tiện ích tại đây..." style="width:100%;max-width:540px;margin-top:8px;box-sizing:border-box"></textarea><br>
-    <input type="submit" value="Thêm tiện ích ngoài" style="margin-top:6px">
-  </form>
+  <p class="muted">Chọn trực tiếp tệp tiện ích đã tải về trên điện thoại (hỗ trợ <code>.crx</code>, <code>.zip</code>, <code>.js</code>, <code>.user.js</code>).</p>
+  <p style="margin:12px 0"><a class="toggle" href="rabbithole://ext/pick-file">Chọn tệp tiện ích từ máy…</a></p>
 </div>"#,
     );
 

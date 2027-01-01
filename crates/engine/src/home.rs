@@ -207,13 +207,15 @@ pub const HOME_HTML: &str = concat!(
 </div>
 <main>
   <form class="search-box" action="https://www.google.com/search" method="get">
+    <input type="hidden" name="hl" value="vi">
+    <input type="hidden" name="gl" value="vn">
     <input type="text" name="q" placeholder="Tìm kiếm với Google hoặc nhập địa chỉ web..." autocomplete="off">
     <button type="submit">Tìm</button>
   </form>
 
   <div class="section-title">Lối tắt nhanh</div>
   <div class="shortcuts">
-    <a class="shortcut" href="https://www.google.com/">
+    <a class="shortcut" href="https://www.google.com/?hl=vi&amp;gl=vn">
       <div class="shortcut-inner">
         <span class="shortcut-icon ic-google">G</span>
         <span class="shortcut-label">Google</span>

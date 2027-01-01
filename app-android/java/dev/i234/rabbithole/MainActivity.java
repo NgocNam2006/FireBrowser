@@ -951,6 +951,75 @@ public class MainActivity extends RendererActivity {
         return text == null || text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0 ? "" : text;
     }
 
+    private static final int REQ_PICK_EXTENSION = 4109;
+
+    /** Open Android's native file picker to import a local extension (.crx, .zip, .js, .user.js). */
+    public boolean pickExtensionFile() {
+        runOnUiThread(() -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                startActivityForResult(intent, REQ_PICK_EXTENSION);
+            } catch (Exception e) {
+                Toast.makeText(this, "Không thể mở trình chọn tệp: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
+        return true;
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_EXTENSION && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            final Uri uri = data.getData();
+            new Thread(() -> {
+                try {
+                    String displayName = null;
+                    try (Cursor c = getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                        if (c != null && c.moveToFirst()) {
+                            displayName = c.getString(0);
+                        }
+                    } catch (Exception ignored) {}
+                    if (displayName == null || displayName.trim().isEmpty()) {
+                        String seg = uri.getLastPathSegment();
+                        displayName = (seg != null && !seg.trim().isEmpty()) ? seg : ("extension_" + System.currentTimeMillis() + ".crx");
+                    }
+                    String safeName = displayName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                    File profileDir = new File(getFilesDir(), "profile");
+                    File extDir = new File(profileDir, "extensions");
+                    if (!extDir.exists()) extDir.mkdirs();
+                    String extId = "file_" + System.currentTimeMillis();
+                    File dest = new File(extDir, extId + "_" + safeName);
+                    try (InputStream in = getContentResolver().openInputStream(uri);
+                         OutputStream out = new FileOutputStream(dest)) {
+                        if (in == null) throw new java.io.IOException("Không đọc được tệp đã chọn");
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                        }
+                    }
+                    File listFile = new File(profileDir, "extensions.txt");
+                    String cleanName = displayName.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
+                    String entry = extId + "\t" + cleanName + "\tTệp nhập từ máy\t" + dest.getAbsolutePath() + "\t1\n";
+                    try (FileOutputStream fos = new FileOutputStream(listFile, true)) {
+                        fos.write(entry.getBytes("UTF-8"));
+                    }
+                    final String finalName = displayName;
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, "Đã nhập tiện ích: " + finalName, Toast.LENGTH_SHORT).show();
+                        try {
+                            nativeIntent("about:extensions");
+                        } catch (UnsatisfiedLinkError ignored) {}
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(this, "Lỗi nhập tệp tiện ích: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                }
+            }, "firebrowser-ext-import").start();
+        }
+    }
+
     /** Fetch a UTF-8 text/JSON payload over HTTPS (used for GitHub OTA & external extensions). */
     public String fetchUrlText(final String urlStr) {
         java.net.HttpURLConnection conn = null;
