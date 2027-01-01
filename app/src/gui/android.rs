@@ -1315,6 +1315,29 @@ pub fn set_immersive(on: bool) {
     with_activity(|env, a| env.call_method(a, jni_str!("setImmersive"), jni_sig!("(Z)V"), &[JValue::Bool(on)]).map(|_| ()));
 }
 
+/// Fetch a UTF-8 text/JSON payload over HTTPS via MainActivity (GitHub OTA & extensions).
+pub fn fetch_url_text(url: &str) -> Option<String> {
+    with_activity(|env, a| {
+        let jurl = env.new_string(url)?;
+        let res = env.call_method(a, jni_str!("fetchUrlText"), jni_sig!("(Ljava/lang/String;)Ljava/lang/String;"), &[JValue::Object(&jurl)])?.l()?;
+        if res.is_null() {
+            return Ok(None);
+        }
+        let s: String = jni::objects::JString::from(res).try_to_string(env)?;
+        Ok(Some(s))
+    })
+    .flatten()
+}
+
+/// Download an OTA APK from GitHub Releases and launch Android's native PackageInstaller in-app.
+pub fn install_ota_apk(url: &str) -> bool {
+    with_activity(|env, a| {
+        let jurl = env.new_string(url)?;
+        env.call_method(a, jni_str!("installOtaApk"), jni_sig!("(Ljava/lang/String;)Z"), &[JValue::Object(&jurl)])?.z()
+    })
+    .unwrap_or(false)
+}
+
 /// What `MainActivity.nativeNight` said last (the native configuration keeps
 /// the mode the activity started in): 0 nothing yet, 1 light, 2 dark.
 static NIGHT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);

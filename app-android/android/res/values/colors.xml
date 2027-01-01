@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="rh_void">#0B1626</color>
+    <color name="rh_void">#000000</color>
     <color name="rh_lumen">#38BDF8</color>
     <color name="rh_ice">#EFF6FF</color>
     <color name="rh_slate">#94A3B8</color>

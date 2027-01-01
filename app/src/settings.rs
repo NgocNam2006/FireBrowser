@@ -17,7 +17,7 @@ pub enum SearchEngine {
 }
 
 impl SearchEngine {
-    pub const ALL: [SearchEngine; 5] = [SearchEngine::DuckDuckGo, SearchEngine::Google, SearchEngine::Bing, SearchEngine::Brave, SearchEngine::Startpage];
+    pub const ALL: [SearchEngine; 5] = [SearchEngine::Google, SearchEngine::Brave, SearchEngine::Bing, SearchEngine::DuckDuckGo, SearchEngine::Startpage];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -151,7 +151,7 @@ impl Default for Settings {
             block_trackers: false,
             block_third_party_cookies: false,
             homepage: "about:home".into(),
-            search_engine: SearchEngine::DuckDuckGo,
+            search_engine: SearchEngine::Google,
             restore_session: true,
             default_zoom: 1.0,
             download_dir: String::new(),

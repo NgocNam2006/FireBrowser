@@ -2370,6 +2370,19 @@ impl App {
             }
             "crashes" => pages::crashes_page(&self.crash_reports(), self.options.private),
             "media" => pages::media_page(&rabbithole_engine::script::perf::about_text()),
+            "update" => {
+                #[cfg(target_os = "android")]
+                let release = android::fetch_url_text("https://api.github.com/repos/NgocNam2006/FireBrowser/releases?per_page=1")
+                    .and_then(|raw| pages::parse_github_release_json(&raw));
+                #[cfg(not(target_os = "android"))]
+                let release: Option<pages::OtaRelease> = None;
+                pages::update_page(rabbithole_engine::VERSION, release.as_ref(), notice)
+            }
+            "extensions" => {
+                let items = pages::load_extensions(&self.profile.dir);
+                pages::extensions_page(&items, notice)
+            }
+            "legal" => pages::legal_page(),
             "version" | "about" => pages::version_page(self.engine.fonts.face_count(), &self.profile, self.cookies.lock().map(|j| j.len()).unwrap_or(0)),
             "blank" | "" => pages::blank_page(),
             other => pages::error_page(&format!("about:{other}"), "Unknown internal page."),
@@ -2441,6 +2454,103 @@ impl App {
                 let (verb, id) = path.split_once('/').map(|(v, i)| (v.to_string(), i.parse::<u64>().ok())).unwrap_or((path.clone(), None));
                 self.download_action(&verb, id);
                 self.show_about_page(idx, &about_page("downloads"), false);
+            }
+            "ota" => {
+                let mut notice: Option<String> = None;
+                if path == "install" {
+                    if let Some(apk_url) = qv("url") {
+                        #[cfg(target_os = "android")]
+                        {
+                            if android::install_ota_apk(&apk_url) {
+                                notice = Some("Đang tải gói APK và mở trình cài đặt Android...".to_string());
+                            } else {
+                                notice = Some("Cần cấp quyền cài đặt ứng dụng không rõ nguồn gốc cho FireBrowser rồi bấm lại.".to_string());
+                            }
+                        }
+                        #[cfg(not(target_os = "android"))]
+                        {
+                            notice = Some(format!("Tải APK tại: {apk_url}"));
+                        }
+                    }
+                } else {
+                    notice = Some("Đã kiểm tra bản phát hành mới nhất từ GitHub.".to_string());
+                }
+                self.show_about_page_with(idx, &about_page("update"), false, notice.as_deref());
+            }
+            "ext" => {
+                let mut items = pages::load_extensions(&self.profile.dir);
+                let mut notice: Option<String> = None;
+                match path.as_str() {
+                    "install-chrome" => {
+                        let raw_id = qv("id").unwrap_or_default();
+                        if let Some(ext_id) = pages::extract_chrome_extension_id(&raw_id) {
+                            let name = qv("name").filter(|s| !s.trim().is_empty()).unwrap_or_else(|| format!("Chrome Ext ({})", &ext_id[..8]));
+                            let crx_url = format!("https://clients2.google.com/service/update2/crx?response=redirect&prodversion=120.0&acceptformat=crx2,crx3&x=id%3D{ext_id}%26uc");
+                            if !items.iter().any(|e| e.id == ext_id) {
+                                items.push(pages::ExtensionEntry {
+                                    id: ext_id.clone(),
+                                    name: name.clone(),
+                                    source: "Chrome Web Store".to_string(),
+                                    url: crx_url,
+                                    enabled: true,
+                                });
+                                pages::save_extensions(&self.profile.dir, &items);
+                            }
+                            notice = Some(format!("Đã thêm tiện ích \"{name}\" từ Cửa hàng Chrome."));
+                        } else {
+                            notice = Some("Không tìm thấy mã tiện ích Chrome hợp lệ (32 ký tự chữ thường).".to_string());
+                        }
+                    }
+                    "install-external" => {
+                        let name = qv("name").filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "Tiện ích ngoài".to_string());
+                        let ext_url = qv("url").unwrap_or_default();
+                        let inline_code = qv("code").unwrap_or_default();
+                        let ext_id = format!("ext_{}", items.len() + 1);
+                        let ext_dir = self.profile.dir.join("extensions");
+                        let _ = std::fs::create_dir_all(&ext_dir);
+                        let mut saved_code = inline_code;
+                        if saved_code.trim().is_empty() && ext_url.starts_with("http") {
+                            #[cfg(target_os = "android")]
+                            if let Some(fetched) = android::fetch_url_text(&ext_url) {
+                                saved_code = fetched;
+                            }
+                        }
+                        if !saved_code.trim().is_empty() {
+                            let _ = std::fs::write(ext_dir.join(format!("{ext_id}.js")), &saved_code);
+                        }
+                        if !ext_url.trim().is_empty() || !saved_code.trim().is_empty() {
+                            items.push(pages::ExtensionEntry {
+                                id: ext_id,
+                                name: name.clone(),
+                                source: "Nguồn bên ngoài".to_string(),
+                                url: if ext_url.trim().is_empty() { "Mã tùy chỉnh".to_string() } else { ext_url },
+                                enabled: true,
+                            });
+                            pages::save_extensions(&self.profile.dir, &items);
+                            notice = Some(format!("Đã thêm tiện ích bên ngoài \"{name}\"."));
+                        } else {
+                            notice = Some("Vui lòng nhập URL tiện ích hoặc dán mã JavaScript.".to_string());
+                        }
+                    }
+                    "toggle" => {
+                        if let Some(id) = qv("id") {
+                            if let Some(ext) = items.iter_mut().find(|e| e.id == id) {
+                                ext.enabled = !ext.enabled;
+                                pages::save_extensions(&self.profile.dir, &items);
+                            }
+                        }
+                    }
+                    "remove" => {
+                        if let Some(id) = qv("id") {
+                            items.retain(|e| e.id != id);
+                            let _ = std::fs::remove_file(self.profile.dir.join("extensions").join(format!("{id}.js")));
+                            pages::save_extensions(&self.profile.dir, &items);
+                            notice = Some("Đã xóa tiện ích mở rộng.".to_string());
+                        }
+                    }
+                    _ => {}
+                }
+                self.show_about_page_with(idx, &about_page("extensions"), false, notice.as_deref());
             }
             "crash" => {
                 self.crash_action(&path, qv("name").as_deref());

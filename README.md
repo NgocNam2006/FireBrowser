@@ -64,3 +64,11 @@ Quy trình build và phát hành APK được gộp chung trong một workflow d
 
 - Dự án này **được tham khảo** từ kho mã nguồn mở [i234dev/RabbitHoleBrowser](https://github.com/i234dev/RabbitHoleBrowser) (giấy phép Apache-2.0).
 - Toàn bộ thông tin giấy phép và ghi nhận các thành phần bên thứ ba được lưu giữ đầy đủ tại [LICENSE](LICENSE), [NOTICE](NOTICE) và [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+
+---
+
+## Bản quyền & Miễn trừ trách nhiệm pháp lý
+
+- **Bản quyền:** `Copyright © 2027 NgocNam2006 (FireBrowser)`. Phần mềm được phát hành theo giấy phép mã nguồn mở **Apache License 2.0** (chi tiết tại [LICENSE](LICENSE)).
+- **Miễn trừ trách nhiệm pháp lý:** FireBrowser được cung cấp theo nguyên trạng (*"AS IS"*) mà không kèm bất kỳ bảo đảm rõ ràng hay ngụ ý nào. Tác giả không chịu trách nhiệm đối với mọi thiệt hại phát sinh từ việc sử dụng trình duyệt, nội dung trang web của bên thứ ba, hoặc các tiện ích mở rộng do người dùng tự cài đặt từ nguồn bên ngoài hay Cửa hàng Chrome.
+- **Nhãn hiệu bên thứ ba:** Google, Brave, Bing, DuckDuckGo, Startpage, Chrome Web Store và GitHub là nhãn hiệu thuộc quyền sở hữu của các chủ sở hữu tương ứng; FireBrowser không có quan hệ đại diện hay liên kết chính thức với các tổ chức này.

@@ -951,6 +951,96 @@ public class MainActivity extends RendererActivity {
         return text == null || text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0 ? "" : text;
     }
 
+    /** Fetch a UTF-8 text/JSON payload over HTTPS (used for GitHub OTA & external extensions). */
+    public String fetchUrlText(final String urlStr) {
+        java.net.HttpURLConnection conn = null;
+        try {
+            java.net.URL url = new java.net.URL(urlStr);
+            conn = (java.net.HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(12000);
+            conn.setRequestProperty("User-Agent", "FireBrowser-Android-OTA");
+            conn.setRequestProperty("Accept", "application/vnd.github+json, text/plain, */*");
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            try (InputStream is = conn.getInputStream()) {
+                byte[] buf = new byte[8192];
+                int n;
+                int total = 0;
+                while ((n = is.read(buf)) > 0 && total < 2 * 1024 * 1024) {
+                    baos.write(buf, 0, n);
+                    total += n;
+                }
+            }
+            return baos.toString("UTF-8");
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    /** Download an APK from GitHub Releases and launch Android's native PackageInstaller right in-app. */
+    public boolean installOtaApk(final String apkUrl) {
+        if (apkUrl == null || !(apkUrl.startsWith("https://") || apkUrl.startsWith("http://"))) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            runOnUiThread(() -> {
+                Toast.makeText(this, "Vui lòng bật quyền cài đặt ứng dụng cho FireBrowser rồi thử lại.", Toast.LENGTH_LONG).show();
+                try {
+                    Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                    perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(perm);
+                } catch (Exception ignored) {}
+            });
+            return false;
+        }
+        runOnUiThread(() -> Toast.makeText(this, "Đang tải bản cập nhật FireBrowser...", Toast.LENGTH_SHORT).show());
+        new Thread(() -> {
+            java.net.HttpURLConnection conn = null;
+            try {
+                java.net.URL url = new java.net.URL(apkUrl);
+                conn = (java.net.HttpURLConnection) url.openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(60000);
+                conn.setRequestProperty("User-Agent", "FireBrowser-Android-OTA");
+                if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                    runOnUiThread(() -> Toast.makeText(this, "Không thể tải APK cập nhật.", Toast.LENGTH_LONG).show());
+                    return;
+                }
+                android.content.pm.PackageInstaller installer = getPackageManager().getPackageInstaller();
+                android.content.pm.PackageInstaller.SessionParams params =
+                        new android.content.pm.PackageInstaller.SessionParams(
+                                android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                int sessionId = installer.createSession(params);
+                try (android.content.pm.PackageInstaller.Session session = installer.openSession(sessionId);
+                     InputStream in = conn.getInputStream();
+                     OutputStream out = session.openWrite("firebrowser_ota.apk", 0, -1)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                    }
+                    session.fsync(out);
+                    Intent cb = new Intent(this, MainActivity.class);
+                    int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                    if (Build.VERSION.SDK_INT >= 31) flags |= 0x02000000; // FLAG_MUTABLE
+                    PendingIntent pi = PendingIntent.getActivity(this, sessionId, cb, flags);
+                    session.commit(pi.getIntentSender());
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, "Lỗi cập nhật OTA: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }, "firebrowser-ota").start();
+        return true;
+    }
+
     /**
      * Read a link and start nothing. Seven lines: scheme, web address,
      * package, "ours", fallback address, handler (nobody, one, unknown) and

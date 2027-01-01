@@ -44,83 +44,91 @@ td.k{width:auto}
 }";
 
 const STYLE_LIGHT: &str = "<style>
-body{font-family:\"RabbitHole UI\",sans-serif;margin:0;background:#f3f8fd;color:#0f2438}
-header{background:#eaf3fb;color:#0f2438;padding:16px 24px;border-bottom:1px solid #c6dcee;display:flex;align-items:center}
-header svg{width:36px;height:36px;margin-right:12px;flex:none;border-radius:10px}
+body{font-family:\"RabbitHole UI\",sans-serif;margin:0;background:#f4ecff;color:#1b0b3b}
+header{background:#dff4ff;color:#1b0b3b;padding:16px 24px;border-bottom:1px solid #0096c799;display:flex;align-items:center}
+header img,header svg{width:36px;height:36px;margin-right:12px;flex:none;border-radius:10px}
 header h1{margin:0;font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:22px;font-weight:bold;letter-spacing:-0.2px}
 main{max-width:920px;margin:0 auto;padding:18px 20px 36px 20px}
-h2{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:14px;text-transform:uppercase;letter-spacing:0.6px;color:#0369a1;margin:24px 0 10px 6px;border-bottom:none;padding-bottom:0}
-h3{font-size:14px;margin:18px 0 6px 0}
-ul{list-style:none;padding:0;margin:0;border-radius:18px;overflow:hidden;border:1px solid #cde0f1}
-li{padding:11px 14px;border-bottom:1px solid #dcebf7;background:#ffffff}
+h2{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:13.5px;text-transform:uppercase;letter-spacing:0.7px;color:#d90368;margin:24px 0 10px 6px;border-bottom:none;padding-bottom:0}
+h3{font-size:15px;margin:16px 0 6px 0;color:#1b0b3b}
+ul{list-style:none;padding:0;margin:0;border-radius:18px;overflow:hidden;border:1px solid #ec489988}
+li{padding:11px 14px;border-bottom:1px solid #f5cde2;background:#fff2fa}
 li:last-child{border-bottom:none}
 a{color:#0284c7;text-decoration:none}
-li .u{color:#4a6782;font-size:12px;margin-left:8px}
-.muted{color:#4a6782}
-.empty{padding:20px;text-align:center;color:#4a6782;background:#ffffff;border:1px dashed #93c5fd;border-radius:18px}
-.bar{height:6px;background:#cde0f1;border-radius:999px;overflow:hidden;margin-top:4px}
-.bar div{height:100%;background:#0284c7}
-pre{background:#ffffff;border:1px solid #cde0f1;border-radius:16px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#0f2438}
+li .u{color:#6d28d9;font-size:12px;margin-left:8px}
+.muted{color:#6d28d9}
+.empty{padding:20px;text-align:center;color:#6d28d9;background:#fff2fa;border:1px dashed #ec4899;border-radius:18px}
+.bar{height:6px;background:#cbebff;border-radius:999px;overflow:hidden;margin-top:4px}
+.bar div{height:100%;background:#d90368}
+pre{background:#fff2fa;border:1px solid #ec489988;border-radius:16px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#1b0b3b}
 .actions{float:right}
-.actions a{color:#c62828;font-size:12px;margin-left:10px}
+.actions a{color:#be123c;font-size:12px;margin-left:10px}
 .actions a.n{color:#0284c7}
-table{border-collapse:collapse;width:100%}td{padding:10px 8px;border-bottom:1px solid #e2eff9;vertical-align:middle}
+table{border-collapse:collapse;width:100%}td{padding:10px 8px;border-bottom:1px solid #f5cde2;vertical-align:middle}
 tr:last-child td{border-bottom:none}
-td.k{width:40%;color:#0f2438;font-weight:500}
-.card{background:#ffffff;border:1px solid #cde0f1;border-radius:20px;padding:8px 16px;margin-bottom:16px}
-input[type=text],input[type=search],select,textarea{padding:8px 12px;border:1px solid #93c5fd;border-radius:14px;font-family:\"RabbitHole UI\",sans-serif;font-size:13.5px;background:#f8fbff;color:#0f2438}
+td.k{width:40%;color:#1b0b3b;font-weight:500}
+.card{background:#fff2fa;border:1px solid #ec489988;border-radius:20px;padding:10px 16px;margin-bottom:16px}
+input[type=text],input[type=search],select,textarea{padding:8px 12px;border:1px solid #ec4899;border-radius:14px;font-family:\"RabbitHole UI\",sans-serif;font-size:13.5px;background:#ffffff;color:#1b0b3b}
 input[type=text]{width:260px;max-width:100%}
-button,input[type=submit]{padding:8px 16px;border:1px solid #0284c7;border-radius:999px;font-family:\"RabbitHole UI\",sans-serif;background:#0284c7;color:#ffffff;font-size:13px;font-weight:600}
-.on{color:#0284c7;font-weight:bold}.off{color:#b91c1c;font-weight:bold}
-.toggle{display:inline-block;padding:6px 14px;border:1px solid #93c5fd;border-radius:999px;font-size:12.5px;margin:4px 6px 4px 0;color:#0f2438;background:#edf6fd;font-weight:500}
-.toggle.sel{background:#0284c7;color:#ffffff;border-color:#0284c7}
+button,input[type=submit]{padding:8px 16px;border:1px solid #d90368;border-radius:999px;font-family:\"RabbitHole UI\",sans-serif;background:#d90368;color:#ffffff;font-size:13px;font-weight:600}
+.on{color:#047857;font-weight:bold}.off{color:#be123c;font-weight:bold}
+.toggle{display:inline-block;padding:6px 14px;border:1px solid #0096c7;border-radius:999px;font-size:12.5px;margin:4px 6px 4px 0;color:#1b0b3b;background:#dff4ff;font-weight:600}
+.toggle.sel{background:#d90368;color:#ffffff;border-color:#d90368}
+.md h1,.md h2,.md h3{color:#d90368;text-transform:none;letter-spacing:0;margin:12px 0 6px 0}
+.md ul{list-style:disc;padding-left:20px;border:none;border-radius:0;margin:6px 0}
+.md li{background:transparent;border:none;padding:3px 0}
+.md code{background:#dff4ff;color:#7c3aed;padding:2px 6px;border-radius:6px}
 .err{max-width:640px;margin:60px auto;padding:0 24px}
-.err .icon{font-size:48px;color:#4a6782}
+.err .icon{font-size:48px;color:#6d28d9}
 .err h1{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:24px;font-weight:normal;margin:12px 0}
-.err .btn{display:inline-block;background:#0284c7;color:#ffffff;padding:10px 20px;border-radius:999px;margin-right:10px}
+.err .btn{display:inline-block;background:#d90368;color:#ffffff;padding:10px 20px;border-radius:999px;margin-right:10px}
 .err .btn2{display:inline-block;color:#0284c7;padding:8px 6px}
-.err details,.err .details{margin-top:24px;color:#4a6782;font-size:13px}
-.err code{background:#dcebf7;padding:2px 6px;border-radius:6px}
+.err details,.err .details{margin-top:24px;color:#6d28d9;font-size:13px}
+.err code{background:#dff4ff;padding:2px 6px;border-radius:6px}
 ";
 
 const STYLE_DARK: &str = ":root{color-scheme:dark}
-body{font-family:\"RabbitHole UI\",sans-serif;margin:0;background:#0b1626;color:#eff6ff}
-header{background:#101f33;color:#eff6ff;padding:16px 24px;border-bottom:1px solid #213854;display:flex;align-items:center}
-header svg{width:36px;height:36px;margin-right:12px;flex:none;border-radius:10px}
+body{font-family:\"RabbitHole UI\",sans-serif;margin:0;background:#0f0626;color:#f5f3ff}
+header{background:#180a3d;color:#f5f3ff;padding:16px 24px;border-bottom:1px solid #00f5ff70;display:flex;align-items:center}
+header img,header svg{width:36px;height:36px;margin-right:12px;flex:none;border-radius:10px}
 header h1{margin:0;font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:22px;font-weight:bold;letter-spacing:-0.2px}
 main{max-width:920px;margin:0 auto;padding:18px 20px 36px 20px}
-h2{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:14px;text-transform:uppercase;letter-spacing:0.6px;color:#7dd3fc;margin:24px 0 10px 6px;border-bottom:none;padding-bottom:0}
-h3{font-size:14px;margin:18px 0 6px 0}
-ul{list-style:none;padding:0;margin:0;border-radius:18px;overflow:hidden;border:1px solid #213854}
-li{padding:11px 14px;border-bottom:1px solid #1d324c;background:#122338}
+h2{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:13.5px;text-transform:uppercase;letter-spacing:0.7px;color:#00f5ff;margin:24px 0 10px 6px;border-bottom:none;padding-bottom:0}
+h3{font-size:15px;margin:16px 0 6px 0;color:#f5f3ff}
+ul{list-style:none;padding:0;margin:0;border-radius:18px;overflow:hidden;border:1px solid #ff2e9794}
+li{padding:11px 14px;border-bottom:1px solid #2e1569;background:#200e4d}
 li:last-child{border-bottom:none}
-a{color:#38bdf8;text-decoration:none}
-li .u{color:#94aec9;font-size:12px;margin-left:8px}
-.muted{color:#94aec9}
-.empty{padding:20px;text-align:center;color:#94aec9;background:#122338;border:1px dashed #2e4c70;border-radius:18px}
-.bar{height:6px;background:#213854;border-radius:999px;overflow:hidden;margin-top:4px}
-.bar div{height:100%;background:#38bdf8}
-pre{background:#122338;border:1px solid #213854;border-radius:16px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#eff6ff}
+a{color:#00f5ff;text-decoration:none}
+li .u{color:#a78bfa;font-size:12px;margin-left:8px}
+.muted{color:#a78bfa}
+.empty{padding:20px;text-align:center;color:#a78bfa;background:#200e4d;border:1px dashed #ff2e9794;border-radius:18px}
+.bar{height:6px;background:#28115e;border-radius:999px;overflow:hidden;margin-top:4px}
+.bar div{height:100%;background:#ff2e97}
+pre{background:#200e4d;border:1px solid #00f5ff70;border-radius:16px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#ffe600}
 .actions{float:right}
-.actions a{color:#f87171;font-size:12px;margin-left:10px}
-.actions a.n{color:#38bdf8}
-table{border-collapse:collapse;width:100%}td{padding:10px 8px;border-bottom:1px solid #1d324c;vertical-align:middle}
+.actions a{color:#ff3b6b;font-size:12px;margin-left:10px}
+.actions a.n{color:#00f5ff}
+table{border-collapse:collapse;width:100%}td{padding:10px 8px;border-bottom:1px solid #2e1569;vertical-align:middle}
 tr:last-child td{border-bottom:none}
-td.k{width:40%;color:#eff6ff;font-weight:500}
-.card{background:#122338;border:1px solid #213854;border-radius:20px;padding:8px 16px;margin-bottom:16px}
-input[type=text],input[type=search],select,textarea{padding:8px 12px;border:1px solid #355478;border-radius:14px;font-family:\"RabbitHole UI\",sans-serif;font-size:13.5px;background:#0b1626;color:#eff6ff}
+td.k{width:40%;color:#f5f3ff;font-weight:500}
+.card{background:#200e4d;border:1px solid #ff2e9794;border-radius:20px;padding:10px 16px;margin-bottom:16px}
+input[type=text],input[type=search],select,textarea{padding:8px 12px;border:1px solid #00f5ff88;border-radius:14px;font-family:\"RabbitHole UI\",sans-serif;font-size:13.5px;background:#12062e;color:#f5f3ff}
 input[type=text]{width:260px;max-width:100%}
-button,input[type=submit]{padding:8px 16px;border:1px solid #38bdf8;border-radius:999px;font-family:\"RabbitHole UI\",sans-serif;background:#38bdf8;color:#0b1626;font-size:13px;font-weight:600}
-.on{color:#38bdf8;font-weight:bold}.off{color:#f87171;font-weight:bold}
-.toggle{display:inline-block;padding:6px 14px;border:1px solid #355478;border-radius:999px;font-size:12.5px;margin:4px 6px 4px 0;color:#eff6ff;background:#192e47;font-weight:500}
-.toggle.sel{background:#38bdf8;color:#0b1626;border-color:#38bdf8}
+button,input[type=submit]{padding:8px 16px;border:1px solid #ff2e97;border-radius:999px;font-family:\"RabbitHole UI\",sans-serif;background:#ff2e97;color:#0a0318;font-size:13px;font-weight:700}
+.on{color:#00ffa3;font-weight:bold}.off{color:#ff3b6b;font-weight:bold}
+.toggle{display:inline-block;padding:6px 14px;border:1px solid #00f5ff88;border-radius:999px;font-size:12.5px;margin:4px 6px 4px 0;color:#f5f3ff;background:#28115e;font-weight:600}
+.toggle.sel{background:#ff2e97;color:#0a0318;border-color:#ff2e97}
+.md h1,.md h2,.md h3{color:#00f5ff;text-transform:none;letter-spacing:0;margin:12px 0 6px 0}
+.md ul{list-style:disc;padding-left:20px;border:none;border-radius:0;margin:6px 0}
+.md li{background:transparent;border:none;padding:3px 0}
+.md code{background:#12062e;color:#ffe600;padding:2px 6px;border-radius:6px}
 .err{max-width:640px;margin:60px auto;padding:0 24px}
-.err .icon{font-size:48px;color:#94aec9}
+.err .icon{font-size:48px;color:#a78bfa}
 .err h1{font-family:\"RabbitHole Display\",\"RabbitHole UI\",sans-serif;font-size:24px;font-weight:normal;margin:12px 0}
-.err .btn{display:inline-block;background:#38bdf8;color:#0b1626;padding:10px 20px;border-radius:999px;margin-right:10px}
-.err .btn2{display:inline-block;color:#38bdf8;padding:8px 6px}
-.err details,.err .details{margin-top:24px;color:#94aec9;font-size:13px}
-.err code{background:#1c314a;padding:2px 6px;border-radius:6px}
+.err .btn{display:inline-block;background:#ff2e97;color:#0a0318;padding:10px 20px;border-radius:999px;margin-right:10px;font-weight:700}
+.err .btn2{display:inline-block;color:#00f5ff;padding:8px 6px}
+.err details,.err .details{margin-top:24px;color:#a78bfa;font-size:13px}
+.err code{background:#28115e;color:#ffe600;padding:2px 6px;border-radius:6px}
 ";
 
 /// The stylesheet for the current theme. The light one goes dark by itself
@@ -515,27 +523,30 @@ pub fn settings_page(s: &Settings, sites: &[SiteData], default_download_dir: &st
         body.push_str("<div class=\"card\">Đây là cửa sổ ẩn danh: mọi thay đổi ở đây chỉ áp dụng cho cửa sổ này và sẽ tự xóa khi đóng.</div>");
     }
 
-    // 1. Bảo mật & Cô lập
-    #[cfg(target_os = "android")]
-    if crate::lab::regular() && !private {
-        body.push_str(&isolation_card(crate::lab::isolated()));
-    }
+    // 1. Cập nhật OTA & Phiên bản
+    body.push_str(&format!(
+        "<h2>Cập nhật OTA &amp; Phiên bản</h2><div class=\"card\"><table><tr><td class=\"k\">FireBrowser v{}<br><span class=\"muted\" style=\"font-size:12px\">Kiểm tra bản phát hành mới từ GitHub, đọc ghi chú Markdown và cài đặt trực tiếp trong app</span></td><td><a class=\"toggle sel\" href=\"about:update\">Kiểm tra cập nhật OTA</a></td></tr></table></div>",
+        escape(rabbithole_engine::VERSION)
+    ));
 
-    // 2. Tìm kiếm & Khởi động
-    body.push_str("<h2>Tìm kiếm &amp; Khởi động</h2><div class=\"card\"><table>");
+    // 2. Tìm kiếm & Trang chủ
+    body.push_str("<h2>Tìm kiếm &amp; Trang chủ</h2><div class=\"card\"><table>");
     let engines: Vec<(&str, &str)> = SearchEngine::ALL.iter().map(|e| (e.id(), e.name())).collect();
     body.push_str(&select_row("Công cụ tìm kiếm mặc định", "search_engine", &engines, s.search_engine.id()));
+    body.push_str(&text_row("Trang chủ", "Mặc định là about:home của FireBrowser", "homepage", &s.homepage, 260));
     body.push_str(&toggle_row("Khôi phục phiên trước", "Tự mở lại các thẻ đã mở trước đó", "restore_session", s.restore_session));
-    body.push_str(&text_row("Trang chủ", "Mặc định là about:home của FireBrowser", "homepage", &s.homepage, 280));
     body.push_str("</table></div>");
 
-    // 3. Giao diện & Hiển thị
+    // 3. Tiện ích mở rộng
+    body.push_str("<h2>Tiện ích mở rộng</h2><div class=\"card\"><table><tr><td class=\"k\">Quản lý tiện ích<br><span class=\"muted\" style=\"font-size:12px\">Cài tiện ích từ Cửa hàng Chrome (Chrome Web Store) hoặc thêm tiện ích từ nguồn bên ngoài</span></td><td><a class=\"toggle sel\" href=\"about:extensions\">Mở kho &amp; quản lý tiện ích</a></td></tr></table></div>");
+
+    // 4. Giao diện & Hiển thị
     body.push_str("<h2>Giao diện &amp; Hiển thị</h2><div class=\"card\"><table>");
     let themes: String = ThemeChoice::ALL
         .iter()
         .map(|t| format!("<a class=\"toggle{}\" href=\"rabbithole://settings/set?key=theme&amp;value={}\">{}</a>", if *t == s.theme { " sel" } else { "" }, t.id(), ["Hệ thống", "Sáng", "Tối"][*t as usize]))
         .collect();
-    body.push_str(&format!("<tr><td class=\"k\">Chủ đề màu<br><span class=\"muted\" style=\"font-size:12px\">Chủ đề mùa đông bo tròn đồng bộ giao diện và trang web</span></td><td>{themes}</td></tr>"));
+    body.push_str(&format!("<tr><td class=\"k\">Chủ đề Neo-Tokyo Cyber<br><span class=\"muted\" style=\"font-size:12px\">Đồng bộ chế độ Sáng / Tối cho giao diện và trang web</span></td><td>{themes}</td></tr>"));
     let zooms: Vec<(String, String)> = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200].iter().map(|z| (format!("{:.2}", *z as f32 / 100.0), format!("{z}%"))).collect();
     let zref: Vec<(&str, &str)> = zooms.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
     let cur = format!("{:.2}", s.default_zoom);
@@ -545,7 +556,11 @@ pub fn settings_page(s: &Settings, sites: &[SiteData], default_download_dir: &st
     body.push_str(&toggle_row("Cuộn mượt", "Tạo chuyển động cuộn trang êm ái", "smooth_scrolling", s.smooth_scrolling));
     body.push_str("</table></div>");
 
-    // 4. Quyền riêng tư & Chặn quảng cáo
+    // 5. Bảo mật, Quyền riêng tư & Chặn quảng cáo
+    #[cfg(target_os = "android")]
+    if crate::lab::regular() && !private {
+        body.push_str(&isolation_card(crate::lab::isolated()));
+    }
     body.push_str("<h2>Quyền riêng tư &amp; Chặn quảng cáo</h2><div class=\"card\"><table>");
     body.push_str(&toggle_row("Chặn quảng cáo &amp; trình theo dõi", "Tải lại trang đang mở để áp dụng thay đổi", "block_trackers", s.block_trackers));
     body.push_str(&toggle_row("Chặn cookie bên thứ ba", "Ngăn theo dõi chéo giữa các trang web", "block_third_party_cookies", s.block_third_party_cookies));
@@ -557,7 +572,7 @@ pub fn settings_page(s: &Settings, sites: &[SiteData], default_download_dir: &st
     body.push_str(&adblock_section_html(adblock, s.block_trackers));
     body.push_str(&overlay_section_html(overlays));
 
-    // 5. Nội dung web & Tệp tải về
+    // 6. Nội dung web & Tệp tải về
     body.push_str("<h2>Nội dung web &amp; Tệp tải về</h2><div class=\"card\"><table>");
     body.push_str(&toggle_row("JavaScript", "Áp dụng khi tải hoặc tải lại trang", "javascript", s.javascript));
     body.push_str(&toggle_row("Hiển thị hình ảnh", "Tải hình ảnh trên trang web", "images", s.images));
@@ -566,19 +581,20 @@ pub fn settings_page(s: &Settings, sites: &[SiteData], default_download_dir: &st
         body.push_str("<tr><td colspan=\"2\">Mỗi lượt tải trong cửa sổ ẩn danh cần xác nhận. Tệp lưu vào thư mục Downloads vẫn được giữ lại sau khi đóng.</td></tr>");
     } else {
         let dir_help = format!("Để trống: {}", escape(default_download_dir));
-        body.push_str(&text_row("Thư mục tải về", &dir_help, "download_dir", &s.download_dir, 280));
+        body.push_str(&text_row("Thư mục tải về", &dir_help, "download_dir", &s.download_dir, 260));
         body.push_str(&toggle_row("Hỏi nơi lưu trước khi tải", "Chọn vị trí lưu cho từng tệp", "ask_download", s.ask_download));
     }
     body.push_str("</table></div>");
 
-    // 6. Hiệu năng & Nâng cao
-    body.push_str("<h2>Hiệu năng &amp; Nâng cao</h2><div class=\"card\"><table>");
+    // 7. Hiệu năng, Pháp lý & Giới thiệu
+    body.push_str("<h2>Hiệu năng, Pháp lý &amp; Giới thiệu</h2><div class=\"card\"><table>");
     body.push_str(&toggle_row("Lớp phủ hiệu năng", "Hiển thị RAM, CPU và FPS trực tiếp trên trang", "performance_overlay", s.performance_overlay));
     body.push_str(&toggle_row("Kết xuất theo ô (thử nghiệm)", "Vẽ trang theo từng ô giúp cuộn mượt hơn", "tiled_rendering", s.tiled_rendering));
     if cfg!(target_os = "android") {
         body.push_str(&toggle_row("Tăng tốc đồ họa GPU (thử nghiệm)", "Dùng OpenGL ES thay cho CPU; tự chuyển về CPU nếu thiết bị không tương thích", "gpu_compositing", s.gpu_compositing));
     }
-    body.push_str("<tr><td class=\"k\">Giới thiệu FireBrowser</td><td><a class=\"toggle\" href=\"about:version\">Xem phiên bản &amp; thông tin</a></td></tr>");
+    body.push_str("<tr><td class=\"k\">Bản quyền &amp; Miễn trừ pháp lý</td><td><a class=\"toggle\" href=\"about:legal\">Xem điều khoản pháp lý</a></td></tr>");
+    body.push_str("<tr><td class=\"k\">Giới thiệu FireBrowser</td><td><a class=\"toggle\" href=\"about:version\">Thông tin phiên bản</a></td></tr>");
     body.push_str("</table></div>");
 
     body.push_str("<h2>Dữ liệu theo từng trang web</h2>");
@@ -821,6 +837,316 @@ pub fn version_page(font_faces: usize, profile: &Profile, cookies: usize) -> Str
 
 pub fn blank_page() -> String {
     "<!doctype html><html><head><title></title></head><body></body></html>".to_string()
+}
+
+// --------------------------------------------------------- OTA, Extensions & Legal
+
+/// Pure-Rust Markdown-to-HTML reader for GitHub Release notes.
+pub fn render_markdown_to_html(md: &str) -> String {
+    let mut out = String::from("<div class=\"md\">");
+    let mut in_list = false;
+    for raw_line in md.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            if in_list {
+                out.push_str("</ul>");
+                in_list = false;
+            }
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("### ") {
+            if in_list { out.push_str("</ul>"); in_list = false; }
+            out.push_str(&format!("<h3>{}</h3>", format_md_inline(rest)));
+        } else if let Some(rest) = line.strip_prefix("## ") {
+            if in_list { out.push_str("</ul>"); in_list = false; }
+            out.push_str(&format!("<h2>{}</h2>", format_md_inline(rest)));
+        } else if let Some(rest) = line.strip_prefix("# ") {
+            if in_list { out.push_str("</ul>"); in_list = false; }
+            out.push_str(&format!("<h1>{}</h1>", format_md_inline(rest)));
+        } else if let Some(rest) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
+            if !in_list {
+                out.push_str("<ul>");
+                in_list = true;
+            }
+            out.push_str(&format!("<li>{}</li>", format_md_inline(rest)));
+        } else {
+            if in_list { out.push_str("</ul>"); in_list = false; }
+            out.push_str(&format!("<p>{}</p>", format_md_inline(line)));
+        }
+    }
+    if in_list {
+        out.push_str("</ul>");
+    }
+    out.push_str("</div>");
+    out
+}
+
+fn format_md_inline(text: &str) -> String {
+    let mut escaped = escape(text);
+    // Inline `code`
+    let mut result = String::new();
+    let mut in_code = false;
+    for part in escaped.split('`') {
+        if in_code {
+            result.push_str("<code>");
+            result.push_str(part);
+            result.push_str("</code>");
+        } else {
+            result.push_str(part);
+        }
+        in_code = !in_code;
+    }
+    escaped = result;
+    // Bold **text**
+    let mut bold_out = String::new();
+    let mut in_bold = false;
+    for part in escaped.split("**") {
+        if in_bold {
+            bold_out.push_str("<b>");
+            bold_out.push_str(part);
+            bold_out.push_str("</b>");
+        } else {
+            bold_out.push_str(part);
+        }
+        in_bold = !in_bold;
+    }
+    bold_out
+}
+
+#[derive(Debug, Clone)]
+pub struct OtaRelease {
+    pub tag: String,
+    pub name: String,
+    pub body_md: String,
+    pub apk_url: Option<String>,
+    pub html_url: String,
+}
+
+fn extract_json_str(json: &str, key: &str) -> Option<String> {
+    let needle = format!("\"{key}\"");
+    let start = json.find(&needle)?;
+    let rest = &json[start + needle.len()..];
+    let colon = rest.find(':')?;
+    let after_colon = rest[colon + 1..].trim_start();
+    if !after_colon.starts_with('"') {
+        return None;
+    }
+    let mut out = String::new();
+    let mut chars = after_colon[1..].chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => return Some(out),
+            '\\' => match chars.next() {
+                Some('n') => out.push('\n'),
+                Some('r') => {}
+                Some('t') => out.push('\t'),
+                Some('"') => out.push('"'),
+                Some('\\') => out.push('\\'),
+                Some(other) => out.push(other),
+                None => break,
+            },
+            other => out.push(other),
+        }
+    }
+    None
+}
+
+pub fn parse_github_release_json(raw: &str) -> Option<OtaRelease> {
+    let tag = extract_json_str(raw, "tag_name")?;
+    let name = extract_json_str(raw, "name").unwrap_or_else(|| tag.clone());
+    let body_md = extract_json_str(raw, "body").unwrap_or_default();
+    let html_url = extract_json_str(raw, "html_url")
+        .unwrap_or_else(|| format!("https://github.com/NgocNam2006/FireBrowser/releases/tag/{tag}"));
+    // Find first .apk browser_download_url
+    let mut apk_url = None;
+    let mut cursor = raw;
+    while let Some(pos) = cursor.find("\"browser_download_url\"") {
+        if let Some(u) = extract_json_str(&cursor[pos..], "browser_download_url") {
+            if u.ends_with(".apk") {
+                apk_url = Some(u);
+                break;
+            }
+        }
+        cursor = &cursor[pos + 22..];
+    }
+    Some(OtaRelease { tag, name, body_md, apk_url, html_url })
+}
+
+/// `about:update`: GitHub OTA updater with Markdown reader & in-app APK installer.
+pub fn update_page(current: &str, release: Option<&OtaRelease>, notice: Option<&str>) -> String {
+    let mut body = String::new();
+    if let Some(n) = notice {
+        body.push_str(&format!("<div class=\"card\">{}</div>", escape(n)));
+    }
+    body.push_str(&format!(
+        "<h2>Cập nhật OTA qua GitHub</h2><div class=\"card\"><table><tr><td class=\"k\">Phiên bản hiện tại</td><td><b>v{}</b></td></tr><tr><td class=\"k\">Kho phát hành</td><td><a href=\"https://github.com/NgocNam2006/FireBrowser/releases\">NgocNam2006/FireBrowser</a></td></tr><tr><td class=\"k\">Kiểm tra mới nhất</td><td><a class=\"toggle sel\" href=\"rabbithole://ota/check\">Kiểm tra cập nhật ngay</a></td></tr></table></div>",
+        escape(current)
+    ));
+
+    if let Some(rel) = release {
+        let cur_tag = format!("v{current}");
+        let is_newer = rel.tag != cur_tag;
+        let status = if is_newer {
+            format!("<span class=\"on\">Có bản cập nhật mới: {}</span>", escape(&rel.tag))
+        } else {
+            format!("<span class=\"on\">Bạn đang dùng phiên bản mới nhất ({})</span>", escape(&rel.tag))
+        };
+        let install_btn = match &rel.apk_url {
+            Some(u) => format!(
+                "<a class=\"toggle sel\" href=\"rabbithole://ota/install?url={}\">Tải &amp; Cài đặt ngay trong app</a> ",
+                escape(&percent_encode(u))
+            ),
+            None => String::new(),
+        };
+        let notes_html = if rel.body_md.trim().is_empty() {
+            "<p class=\"muted\">Bản phát hành này không có ghi chú Markdown kèm theo.</p>".to_string()
+        } else {
+            render_markdown_to_html(&rel.body_md)
+        };
+        body.push_str(&format!(
+            "<h2>Bản phát hành {}</h2><div class=\"card\"><p>{status}</p><p>{install_btn}<a class=\"toggle\" href=\"{}\">Xem trên GitHub</a></p><h3>Ghi chú phát hành (Markdown)</h3>{notes_html}</div>",
+            escape(&rel.name),
+            escape(&rel.html_url)
+        ));
+    } else {
+        body.push_str("<div class=\"empty\">Không thể tải thông tin phát hành từ GitHub lúc này. Hãy kiểm tra kết nối mạng và nhấn \"Kiểm tra cập nhật ngay\".</div>");
+    }
+    shell("Cập nhật OTA", &body)
+}
+
+#[derive(Debug, Clone)]
+pub struct ExtensionEntry {
+    pub id: String,
+    pub name: String,
+    pub source: String,
+    pub url: String,
+    pub enabled: bool,
+}
+
+pub fn extract_chrome_extension_id(input: &str) -> Option<String> {
+    let trimmed = input.trim();
+    if trimmed.len() == 32 && trimmed.chars().all(|c| c.is_ascii_lowercase()) {
+        return Some(trimmed.to_string());
+    }
+    for seg in trimmed.split(&['/', '?', '&', '#'][..]) {
+        if seg.len() == 32 && seg.chars().all(|c| c.is_ascii_lowercase()) {
+            return Some(seg.to_string());
+        }
+    }
+    None
+}
+
+pub fn load_extensions(profile_dir: &std::path::Path) -> Vec<ExtensionEntry> {
+    let path = profile_dir.join("extensions.txt");
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    raw.lines()
+        .filter_map(|line| {
+            let parts: Vec<&str> = line.split('\t').collect();
+            if parts.len() >= 5 {
+                Some(ExtensionEntry {
+                    id: parts[0].to_string(),
+                    name: parts[1].to_string(),
+                    source: parts[2].to_string(),
+                    url: parts[3].to_string(),
+                    enabled: parts[4] == "1",
+                })
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+pub fn save_extensions(profile_dir: &std::path::Path, items: &[ExtensionEntry]) {
+    let _ = std::fs::create_dir_all(profile_dir);
+    let mut buf = String::new();
+    for item in items {
+        let clean = |s: &str| s.replace(['\t', '\n', '\r'], " ");
+        buf.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}\n",
+            clean(&item.id),
+            clean(&item.name),
+            clean(&item.source),
+            clean(&item.url),
+            if item.enabled { "1" } else { "0" }
+        ));
+    }
+    let _ = std::fs::write(profile_dir.join("extensions.txt"), buf);
+}
+
+/// `about:extensions`: Install & manage extensions from Chrome Web Store or external sources.
+pub fn extensions_page(items: &[ExtensionEntry], notice: Option<&str>) -> String {
+    let mut body = String::new();
+    if let Some(n) = notice {
+        body.push_str(&format!("<div class=\"card\">{}</div>", escape(n)));
+    }
+
+    body.push_str(
+        r#"<h2>Cài từ Cửa hàng Chrome (Chrome Web Store)</h2>
+<div class="card">
+  <p class="muted">Dán liên kết tiện ích từ Cửa hàng Chrome hoặc mã ID 32 ký tự để tải gói CRX vào FireBrowser.</p>
+  <form action="rabbithole://ext/install-chrome" method="get">
+    <input type="text" name="id" placeholder="URL Chrome Web Store hoặc ID (32 ký tự)" style="width:320px">
+    <input type="text" name="name" placeholder="Tên hiển thị (tùy chọn)" style="width:200px">
+    <input type="submit" value="Cài từ Chrome Store">
+  </form>
+  <p style="margin-top:10px"><a class="toggle" href="https://chromewebstore.google.com/">Mở Cửa hàng Chrome</a></p>
+</div>
+
+<h2>Thêm tiện ích từ bên ngoài</h2>
+<div class="card">
+  <p class="muted">Hỗ trợ URL tệp <code>.user.js</code>, <code>.js</code>, <code>.crx</code> hoặc dán trực tiếp mã tiện ích.</p>
+  <form action="rabbithole://ext/install-external" method="get">
+    <input type="text" name="name" placeholder="Tên tiện ích" style="width:220px">
+    <input type="text" name="url" placeholder="URL tệp tiện ích (https://...)" style="width:300px"><br>
+    <textarea name="code" rows="3" placeholder="Hoặc dán trực tiếp mã JavaScript tiện ích tại đây..." style="width:100%;max-width:540px;margin-top:8px;box-sizing:border-box"></textarea><br>
+    <input type="submit" value="Thêm tiện ích ngoài" style="margin-top:6px">
+  </form>
+</div>"#,
+    );
+
+    body.push_str(&format!("<h2>Tiện ích đã cài ({})</h2>", items.len()));
+    if items.is_empty() {
+        body.push_str("<div class=\"empty\">Chưa có tiện ích nào được cài đặt.</div>");
+    } else {
+        body.push_str("<ul>");
+        for ext in items {
+            let state_cls = if ext.enabled { "on" } else { "off" };
+            let state_txt = if ext.enabled { "Đang bật" } else { "Đang tắt" };
+            let toggle_txt = if ext.enabled { "Tắt" } else { "Bật" };
+            let enc_id = escape(&percent_encode(&ext.id));
+            body.push_str(&format!(
+                "<li><span class=\"actions\"><a class=\"n\" href=\"rabbithole://ext/toggle?id={enc_id}\">{toggle_txt}</a><a href=\"rabbithole://ext/remove?id={enc_id}\">Xóa</a></span><b>{}</b> <span class=\"{state_cls}\">({state_txt})</span><br><span class=\"u\">Nguồn: {} &middot; {}</span></li>",
+                escape(&ext.name),
+                escape(&ext.source),
+                escape(&ext.url)
+            ));
+        }
+        body.push_str("</ul>");
+    }
+    shell("Tiện ích mở rộng", &body)
+}
+
+/// `about:legal`: Bản quyền & Miễn trừ trách nhiệm pháp lý.
+pub fn legal_page() -> String {
+    let body = r#"<h2>Bản quyền (Copyright)</h2>
+<div class="card">
+  <p><b>Copyright &copy; 2027 NgocNam2006 (FireBrowser)</b></p>
+  <p>FireBrowser là phần mềm mã nguồn mở phát hành theo giấy phép <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>.</p>
+  <p>Dự án được tham khảo từ kho mã nguồn mở <a href="https://github.com/i234dev/RabbitHoleBrowser">i234dev/RabbitHoleBrowser</a> (Apache License 2.0) và tuân thủ đầy đủ các thông báo bản quyền bên thứ ba trong gói ứng dụng.</p>
+</div>
+
+<h2>Miễn trừ trách nhiệm pháp lý</h2>
+<div class="card">
+  <p>FireBrowser được cung cấp theo nguyên trạng (<b>"AS IS"</b>), không kèm theo bất kỳ bảo đảm rõ ràng hay ngụ ý nào về tính phù hợp cho một mục đích cụ thể, tính liên tục hay không có lỗi.</p>
+  <p>Tác giả và những người đóng góp không chịu trách nhiệm pháp lý đối với mọi thiệt hại trực tiếp, gián tiếp hoặc phát sinh trong quá trình sử dụng ứng dụng, duyệt nội dung từ trang web bên thứ ba, hoặc khi người dùng tự cài đặt tiện ích mở rộng từ nguồn bên ngoài hay Cửa hàng Chrome.</p>
+  <p>Các nhãn hiệu như Google, Brave, Bing, DuckDuckGo, Startpage, Chrome Web Store và GitHub thuộc quyền sở hữu của các chủ sở hữu tương ứng. FireBrowser không đại diện hay có liên kết chính thức với các tổ chức này.</p>
+</div>
+
+<p><a class="toggle" href="about:settings">Quay lại Cài đặt</a> <a class="toggle" href="about:version">Giới thiệu FireBrowser</a></p>"#;
+    shell("Bản quyền & Miễn trừ pháp lý", body)
 }
 
 // -------------------------------------------------------------- error pages
