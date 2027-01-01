@@ -2339,11 +2339,12 @@ impl Fetcher {
     fn build_headers(&self, req: &Request, redirect: &RedirectHeaders, site: Option<&'static str>, origin_header: Option<String>, referer: Option<String>, body: Option<&Body>, cookie: Option<String>, credentialed: bool) -> Vec<(String, RequestHeaderValue)> {
         let mut h: Vec<(String, RequestHeaderValue)> = Vec::with_capacity(20);
         let mode = req.metadata_mode.or_else(|| req.mode.map(|m| m.as_str())).unwrap_or(default_mode(req.dest));
-        let is_cws = req.url.host.as_deref().is_some_and(|host| {
+        let is_cws = {
+            let host = req.url.host.as_str();
             host.eq_ignore_ascii_case("chromewebstore.google.com")
                 || host.eq_ignore_ascii_case("chrome.google.com")
                 || host.ends_with(".chromewebstore.google.com")
-        });
+        };
         if self.header_profile == HeaderProfile::Browser {
             let brand = crate::ua_hints::default_sec_ch_ua();
             h.push(("sec-ch-ua".into(), brand.into()));
@@ -2714,11 +2715,12 @@ impl Fetcher {
             h.push(("Access-Control-Request-Headers".into(), unsafe_headers.join(",").into()));
         }
         h.push(("Origin".into(), origin.into()));
-        let chrome_store_ua = url.host.as_deref().is_some_and(|host| {
+        let chrome_store_ua = {
+            let host = url.host.as_str();
             host.eq_ignore_ascii_case("chromewebstore.google.com")
                 || host.eq_ignore_ascii_case("chrome.google.com")
                 || host.ends_with(".chromewebstore.google.com")
-        });
+        };
         let effective_ua = if chrome_store_ua {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
         } else {
@@ -3733,11 +3735,12 @@ pub(crate) fn fetch_site(client: &Initiator, url: &Url) -> &'static str {
 pub fn browser_headers(dest: Destination, method: &str, url: &Url, client: &Initiator, accept_language: &str) -> Vec<(String, String)> {
     let mut h: Vec<(String, String)> = Vec::with_capacity(12);
     let mut push = |k: &str, v: &str| h.push((k.to_string(), v.to_string()));
-    let is_cws = url.host.as_deref().is_some_and(|host| {
+    let is_cws = {
+        let host = url.host.as_str();
         host.eq_ignore_ascii_case("chromewebstore.google.com")
             || host.eq_ignore_ascii_case("chrome.google.com")
             || host.ends_with(".chromewebstore.google.com")
-    });
+    };
     let brand = crate::ua_hints::default_sec_ch_ua();
     push("sec-ch-ua", &brand);
     push("sec-ch-ua-mobile", if is_cws { "?0" } else { mobile_hint() });
