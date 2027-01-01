@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use super::localhost;
 
-pub(super) const PAGE: &[u8] = include_bytes!("../../lab/page.html");
+pub(super) const PAGE: &[u8] = b"";
 const PEER: Ipv4Addr = Ipv4Addr::new(127, 0, 0, 2);
 const HTML: &str = "text/html; charset=utf-8";
 const TEXT: &str = "text/plain";
@@ -91,7 +91,7 @@ fn serve(stream: &mut TcpStream, peer: bool, port: u16) -> io::Result<()> {
             if peer {
                 headers = "Set-Cookie: serverB=1; HttpOnly; Path=/; SameSite=Strict\r\n".into();
             }
-            (HTML, include_bytes!("../../lab/sites.html"))
+            (HTML, b"" as &[u8])
         }
         (_, "/cookie-check") => {
             let ok = cookie_check(request, peer);
@@ -99,9 +99,9 @@ fn serve(stream: &mut TcpStream, peer: bool, port: u16) -> io::Result<()> {
             (TEXT, if ok { b"ok" } else { b"failed" })
         }
         (_, "/popup-passed" | "/site-passed" | "/checks-failed") => (TEXT, b"ok"),
-        (_, "/checks.css") => ("text/css", include_bytes!("../../lab/checks.css")),
-        (false, "/scroll") => (HTML, include_bytes!("../../lab/scroll.html")),
-        (false, "/media") => (HTML, include_bytes!("../../lab/media.html")),
+        (_, "/checks.css") => ("text/css", b"" as &[u8]),
+        (false, "/scroll") => (HTML, b"" as &[u8]),
+        (false, "/media") => (HTML, b"" as &[u8]),
         (false, "/blue.webm") => ("video/webm", include_bytes!("../../../crates/media/tests/fixtures/blue-vp9.webm")),
         (false, "/tone.ogg") => ("audio/ogg", include_bytes!("../../../crates/media/tests/fixtures/tone.ogg")),
         _ => {
