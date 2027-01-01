@@ -1,4 +1,5 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use image::imageops::FilterType;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -279,6 +280,93 @@ impl HttpClient {
         fs::write(dest, &resp.body)?;
         Ok(resp.body.len())
     }
+
+    pub fn fetch_image(
+        &self,
+        raw_url: &str,
+        max_width: u32,
+        options: &RequestOptions,
+        adblock: &mut AdBlocker,
+    ) -> Result<DecodedImage, NetError> {
+        let resp = self.fetch(raw_url, options, adblock)?;
+        decode_image_bytes(&resp.body, max_width)
+            .ok_or_else(|| NetError::Transport("unsupported or corrupt image format".to_string()))
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct DecodedImage {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+pub fn decode_image_bytes(bytes: &[u8], max_width: u32) -> Option<DecodedImage> {
+    let img = image::load_from_memory(bytes).ok()?;
+    let resized = if max_width > 0 && img.width() > max_width {
+        let new_h =
+            ((img.height() as f32 * (max_width as f32 / img.width() as f32)).round() as u32).max(1);
+        img.resize(max_width, new_h, FilterType::Triangle)
+    } else {
+        img
+    };
+    let rgba = resized.to_rgba8();
+    Some(DecodedImage {
+        width: rgba.width(),
+        height: rgba.height(),
+        rgba: rgba.into_raw(),
+    })
+}
+
+/// Fetches live autocomplete search suggestions from Google Suggest.
+pub fn fetch_google_suggestions(query: &str) -> Vec<String> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() || trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+        return Vec::new();
+    }
+    let Ok(mut url) = Url::parse("https://suggestqueries.google.com/complete/search") else {
+        return Vec::new();
+    };
+    url.query_pairs_mut()
+        .append_pair("client", "firefox")
+        .append_pair("hl", "vi")
+        .append_pair("q", trimmed);
+
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(3))
+        .timeout_read(Duration::from_secs(3))
+        .build();
+
+    let Ok(resp) = agent
+        .get(url.as_str())
+        .set("User-Agent", MOBILE_USER_AGENT)
+        .set("Accept", "application/json")
+        .call()
+    else {
+        return Vec::new();
+    };
+
+    let Ok(raw) = resp.into_string() else {
+        return Vec::new();
+    };
+    parse_google_suggestions_json(&raw)
+}
+
+pub fn parse_google_suggestions_json(raw: &str) -> Vec<String> {
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return Vec::new();
+    };
+    let Some(arr) = val.as_array() else {
+        return Vec::new();
+    };
+    let Some(items) = arr.get(1).and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|v| v.as_str().map(ToOwned::to_owned))
+        .take(7)
+        .collect()
 }
 
 pub fn resolve_url(base: &str, href: &str) -> Option<String> {
@@ -378,5 +466,15 @@ mod tests {
         assert!(url.contains("accounts.google.com/o/oauth2/v2/auth"));
         assert!(url.contains("code_challenge_method=S256"));
         assert!(url.contains("client_id=demo-client-id"));
+    }
+
+    #[test]
+    fn parses_google_suggest_json_response() {
+        let sample = r#"["rust",["rust programming","rust android","rust browser"]]"#;
+        let suggestions = parse_google_suggestions_json(sample);
+        assert_eq!(
+            suggestions,
+            vec!["rust programming", "rust android", "rust browser"]
+        );
     }
 }

@@ -66,11 +66,18 @@ impl FireBrowserApp {
             }
             UiAction::Back => self.state.go_back(),
             UiAction::Forward => self.state.go_forward(),
-            UiAction::Reload => self.state.reload(),
-            UiAction::GoHome => self.state.navigate("fire://newtab"),
+            UiAction::Reload => {
+                let url = self.state.current_tab().url.clone();
+                self.state.start_navigate_async(&url);
+            }
+            UiAction::GoHome => self.state.start_navigate_async("fire://newtab"),
             UiAction::OpenUrl(url) => {
                 self.state.active_view = ActiveView::Browser;
-                self.state.navigate(&url);
+                self.state.start_navigate_async(&url);
+            }
+            UiAction::SelectSuggestion(s) => {
+                self.state.active_view = ActiveView::Browser;
+                self.state.navigate_omnibox_async(&s);
             }
             UiAction::AddQuickShortcut => {
                 self.state
@@ -143,11 +150,15 @@ impl FireBrowserApp {
         if self.state.omnibox_focused {
             if ch == '\n' || ch == '\r' {
                 let query = self.state.omnibox_text.clone();
-                self.state.navigate_omnibox(&query);
+                self.state.navigate_omnibox_async(&query);
             } else if ch == '\u{8}' {
                 self.state.omnibox_text.pop();
+                let q = self.state.omnibox_text.clone();
+                self.state.request_suggestions_async(&q);
             } else if !ch.is_control() {
                 self.state.omnibox_text.push(ch);
+                let q = self.state.omnibox_text.clone();
+                self.state.request_suggestions_async(&q);
             }
         }
     }
@@ -179,6 +190,7 @@ mod android_entry {
         let mut touch_down: Option<(f32, f32)> = None;
         let mut last_touch: Option<(f32, f32)> = None;
         let mut dragged = false;
+        let mut scroll_vel_y: f32 = 0.0;
         let mut dirty = true;
 
         loop {
@@ -220,6 +232,7 @@ mod android_entry {
                                         MotionAction::Down => {
                                             touch_down = Some((x, y));
                                             last_touch = Some((x, y));
+                                            scroll_vel_y = 0.0;
                                             dragged = false;
                                         }
                                         MotionAction::Move => {
@@ -228,6 +241,7 @@ mod android_entry {
                                                 let dy = y - ly;
                                                 if dx.abs() > 4.0 || dy.abs() > 4.0 {
                                                     dragged = true;
+                                                    scroll_vel_y = dy;
                                                     browser.handle_scroll(dx, dy);
                                                     dirty = true;
                                                 }
@@ -293,6 +307,20 @@ mod android_entry {
 
             if browser.state.should_exit {
                 break;
+            }
+
+            // Poll non-blocking page loads, decoded images, and Google search suggestions
+            if browser.state.poll_background_events() {
+                dirty = true;
+            }
+
+            // Smooth 60fps inertial fling scrolling after finger lifts
+            if touch_down.is_none() && scroll_vel_y.abs() > 0.6 {
+                browser.handle_scroll(0.0, scroll_vel_y);
+                scroll_vel_y *= 0.90;
+                dirty = true;
+            } else if touch_down.is_none() {
+                scroll_vel_y = 0.0;
             }
 
             if dirty {

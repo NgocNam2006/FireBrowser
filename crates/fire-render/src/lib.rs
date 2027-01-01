@@ -1,7 +1,7 @@
 use fire_core::{
     ActiveView, BrowserState, MenuAction, SearchEngine, SettingsItemId, SettingsSection,
 };
-use fire_style::{build_display_list, DisplayItem, RgbaColor};
+use fire_style::{build_display_list_with_images, DisplayItem, RgbaColor};
 use fontdue::{Font, FontSettings};
 use std::fs;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
@@ -22,6 +22,7 @@ pub enum UiAction {
     Reload,
     GoHome,
     OpenUrl(String),
+    SelectSuggestion(String),
     AddQuickShortcut,
     Menu(MenuAction),
     SettingsItem(SettingsItemId),
@@ -752,11 +753,28 @@ impl Renderer {
                 h: bar_h,
                 action: UiAction::OpenMenu,
             });
+
+            // Smooth animated loading progress bar under top bar
+            if state.is_loading {
+                let prog_h = 3.0 * dp;
+                let prog_y = top_bar_h - prog_h;
+                self.fill_rect(0.0, prog_y, w, prog_h, theme.accent_soft);
+                self.fill_rect(
+                    0.0,
+                    prog_y,
+                    w * state.load_progress.clamp(0.08, 1.0),
+                    prog_h,
+                    theme.accent,
+                );
+            }
         }
 
         // If on New Tab, draw the clean friendly FireBrowser Home screen!
         if state.current_tab().url == "fire://newtab" {
             self.draw_home_canvas(state, w, top_bar_h, dp, theme, hits);
+            if state.omnibox_focused && !state.search_suggestions.is_empty() {
+                self.draw_suggestions_dropdown(state, w, top_bar_h, dp, theme, hits);
+            }
             return h;
         }
 
@@ -769,6 +787,7 @@ impl Renderer {
 
         let tab = state.current_tab();
         let effective_scale = state.settings.font_scale * dp;
+        let img_dims = tab.image_dimensions();
         let display_list = if tab.reader_mode {
             let article = tab.document.extract_reader_mode();
             let mut reader_html = format!("<h1>{}</h1>", article.title);
@@ -776,22 +795,24 @@ impl Renderer {
                 reader_html.push_str(&format!("<p>{p}</p>"));
             }
             let rdoc = fire_dom::HtmlDocument::parse(&reader_html, false);
-            build_display_list(
+            build_display_list_with_images(
                 &rdoc.root,
                 &fire_style::Stylesheet::default(),
                 w,
                 state.settings.dark_mode,
                 effective_scale * 1.05,
                 Some(&tab.find_query),
+                &img_dims,
             )
         } else {
-            build_display_list(
+            build_display_list_with_images(
                 &tab.document.root,
                 &tab.stylesheet,
                 w,
                 state.settings.dark_mode,
                 effective_scale,
                 Some(&tab.find_query),
+                &img_dims,
             )
         };
 
@@ -812,6 +833,46 @@ impl Renderer {
                         self.fill_rounded_rect(*x, sy, *rw, *rh, *radius, *color);
                     }
                 }
+                DisplayItem::Divider { x, y, w: dw, color } => {
+                    let sy = top_bar_h + *y - scroll_y;
+                    if sy >= top_bar_h && sy <= view_bottom {
+                        self.fill_rect(*x, sy, *dw, 1.5 * dp, *color);
+                    }
+                }
+                DisplayItem::Image {
+                    x,
+                    y,
+                    w: iw,
+                    h: ih,
+                    src,
+                    alt,
+                } => {
+                    let sy = top_bar_h + *y - scroll_y;
+                    if sy + *ih >= top_bar_h && sy <= view_bottom {
+                        if let Some(decoded) = tab.images.get(src) {
+                            self.blit_rgba_scaled(
+                                &decoded.rgba,
+                                decoded.width,
+                                decoded.height,
+                                *x,
+                                sy,
+                                *iw,
+                                *ih,
+                                top_bar_h,
+                                view_bottom,
+                            );
+                        } else {
+                            self.fill_rounded_rect(*x, sy, *iw, *ih, 12.0 * dp, theme.surface_alt);
+                            self.draw_text(
+                                &truncate_chars(alt, 32),
+                                *x + 12.0 * dp,
+                                sy + (*ih * 0.5 - 8.0 * dp).max(8.0 * dp),
+                                13.0 * dp,
+                                theme.text_secondary,
+                            );
+                        }
+                    }
+                }
                 DisplayItem::Text {
                     x,
                     y,
@@ -828,6 +889,29 @@ impl Renderer {
             }
         }
 
+        // Sleek scrollbar indicator on right edge
+        let view_h = (view_bottom - top_bar_h).max(1.0);
+        if display_list.content_height > view_h {
+            let thumb_h =
+                ((view_h / display_list.content_height) * view_h).clamp(28.0 * dp, view_h * 0.5);
+            let max_scroll = (display_list.content_height - view_h).max(1.0);
+            let ratio = (scroll_y / max_scroll).clamp(0.0, 1.0);
+            let thumb_y = top_bar_h + ratio * (view_h - thumb_h);
+            self.fill_rounded_rect(
+                w - 5.0 * dp,
+                thumb_y,
+                3.0 * dp,
+                thumb_h,
+                1.5 * dp,
+                RgbaColor::rgba(
+                    theme.text_secondary.r,
+                    theme.text_secondary.g,
+                    theme.text_secondary.b,
+                    120,
+                ),
+            );
+        }
+
         for link in &display_list.link_hitboxes {
             let sy = top_bar_h + link.y - scroll_y;
             if sy + link.h >= top_bar_h && sy <= view_bottom {
@@ -839,6 +923,11 @@ impl Renderer {
                     action: UiAction::OpenUrl(link.href.clone()),
                 });
             }
+        }
+
+        // Google Search Suggestions dropdown overlay when typing in omnibox
+        if state.omnibox_focused && !state.search_suggestions.is_empty() {
+            self.draw_suggestions_dropdown(state, w, top_bar_h, dp, theme, hits);
         }
 
         // Ergonomic bottom quick-nav bar when viewing web pages
@@ -873,6 +962,128 @@ impl Renderer {
         }
 
         display_list.content_height
+    }
+
+    fn draw_suggestions_dropdown(
+        &mut self,
+        state: &BrowserState,
+        w: f32,
+        top_bar_h: f32,
+        dp: f32,
+        theme: &Theme,
+        hits: &mut Vec<HitRegion>,
+    ) {
+        let count = state.search_suggestions.len().min(6);
+        if count == 0 {
+            return;
+        }
+        let row_h = 46.0 * dp;
+        let pad_x = 14.0 * dp;
+        let drop_w = w - pad_x * 2.0;
+        let drop_y = top_bar_h + 4.0 * dp;
+        let drop_h = row_h * count as f32 + 8.0 * dp;
+
+        self.fill_rounded_rect(
+            pad_x,
+            drop_y + 3.0 * dp,
+            drop_w,
+            drop_h,
+            18.0 * dp,
+            theme.shadow,
+        );
+        self.fill_rounded_rect(pad_x, drop_y, drop_w, drop_h, 18.0 * dp, theme.card);
+
+        for (i, suggestion) in state.search_suggestions.iter().take(count).enumerate() {
+            let ry = drop_y + 4.0 * dp + (i as f32) * row_h;
+            if i > 0 {
+                self.fill_rect(
+                    pad_x + 14.0 * dp,
+                    ry,
+                    drop_w - 28.0 * dp,
+                    1.0 * dp,
+                    theme.border,
+                );
+            }
+            self.fill_circle(
+                pad_x + 24.0 * dp,
+                ry + row_h * 0.5,
+                5.0 * dp,
+                theme.accent_soft,
+            );
+            self.draw_text(
+                &truncate_chars(suggestion, 34),
+                pad_x + 40.0 * dp,
+                ry + 14.0 * dp,
+                14.5 * dp,
+                theme.text_primary,
+            );
+            hits.push(HitRegion {
+                x: pad_x,
+                y: ry,
+                w: drop_w,
+                h: row_h,
+                action: UiAction::SelectSuggestion(suggestion.clone()),
+            });
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn blit_rgba_scaled(
+        &mut self,
+        src_rgba: &[u8],
+        src_w: u32,
+        src_h: u32,
+        dx: f32,
+        dy: f32,
+        dw: f32,
+        dh: f32,
+        clip_top: f32,
+        clip_bottom: f32,
+    ) {
+        if src_w == 0 || src_h == 0 || dw <= 1.0 || dh <= 1.0 {
+            return;
+        }
+        let pw = self.pixmap.width() as i32;
+        let ph = self.pixmap.height() as i32;
+        let dst = self.pixmap.data_mut();
+
+        let x0 = (dx.round() as i32).max(0);
+        let y0 = (dy.round() as i32).max(clip_top.round() as i32).max(0);
+        let x1 = ((dx + dw).round() as i32).min(pw);
+        let y1 = ((dy + dh).round() as i32)
+            .min(clip_bottom.round() as i32)
+            .min(ph);
+
+        for py in y0..y1 {
+            let v = ((py as f32 - dy) / dh).clamp(0.0, 0.9999);
+            let sy = (v * src_h as f32) as u32;
+            for px in x0..x1 {
+                let u = ((px as f32 - dx) / dw).clamp(0.0, 0.9999);
+                let sx = (u * src_w as f32) as u32;
+                let s_idx = ((sy * src_w + sx) * 4) as usize;
+                let d_idx = ((py * pw + px) * 4) as usize;
+                if s_idx + 3 < src_rgba.len() && d_idx + 3 < dst.len() {
+                    let a = src_rgba[s_idx + 3] as u32;
+                    if a == 255 {
+                        dst[d_idx] = src_rgba[s_idx];
+                        dst[d_idx + 1] = src_rgba[s_idx + 1];
+                        dst[d_idx + 2] = src_rgba[s_idx + 2];
+                        dst[d_idx + 3] = 255;
+                    } else if a > 0 {
+                        let inv = 255 - a;
+                        dst[d_idx] =
+                            ((src_rgba[s_idx] as u32 * a + dst[d_idx] as u32 * inv) / 255) as u8;
+                        dst[d_idx + 1] = ((src_rgba[s_idx + 1] as u32 * a
+                            + dst[d_idx + 1] as u32 * inv)
+                            / 255) as u8;
+                        dst[d_idx + 2] = ((src_rgba[s_idx + 2] as u32 * a
+                            + dst[d_idx + 2] as u32 * inv)
+                            / 255) as u8;
+                        dst[d_idx + 3] = 255;
+                    }
+                }
+            }
+        }
     }
 
     fn draw_home_canvas(

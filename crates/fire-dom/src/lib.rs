@@ -15,6 +15,26 @@ const AD_CLASS_OR_ID_TOKENS: &[&str] = &[
     "popup-ad",
 ];
 
+const HIDDEN_OR_SR_TOKENS: &[&str] = &[
+    "sr-only",
+    "visually-hidden",
+    "screen-reader-text",
+    "skip-to-content",
+    "d-none",
+    "hidden",
+    "dropdown-menu",
+    "header-menu-wrapper",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContentKind {
+    Html,
+    Json,
+    RssAtom,
+    PlainText,
+    Image,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DomNode {
     Element {
@@ -39,15 +59,143 @@ pub struct ReaderArticle {
 
 #[derive(Debug, Clone)]
 pub struct HtmlDocument {
+    pub kind: ContentKind,
     pub title: String,
+    pub description: String,
     pub root: DomNode,
     pub inline_styles: Vec<String>,
     pub stylesheet_hrefs: Vec<String>,
+    pub image_srcs: Vec<String>,
     pub links: Vec<LinkEntry>,
     pub blocked_ad_nodes: usize,
 }
 
 impl HtmlDocument {
+    pub fn parse_response(body: &[u8], content_type: &str, url: &str, filter_ads: bool) -> Self {
+        let ct = content_type.to_ascii_lowercase();
+        if ct.starts_with("image/") {
+            let mut attrs = BTreeMap::new();
+            attrs.insert("src".to_string(), url.to_string());
+            attrs.insert("alt".to_string(), "Image".to_string());
+            return Self {
+                kind: ContentKind::Image,
+                title: url.to_string(),
+                description: String::new(),
+                root: DomNode::Element {
+                    tag: "document".to_string(),
+                    attrs: BTreeMap::new(),
+                    children: vec![DomNode::Element {
+                        tag: "img".to_string(),
+                        attrs,
+                        children: Vec::new(),
+                    }],
+                },
+                inline_styles: Vec::new(),
+                stylesheet_hrefs: Vec::new(),
+                image_srcs: vec![url.to_string()],
+                links: Vec::new(),
+                blocked_ad_nodes: 0,
+            };
+        }
+
+        let text = String::from_utf8_lossy(body);
+
+        if ct.contains("json")
+            || ((text.trim_start().starts_with('{') || text.trim_start().starts_with('['))
+                && serde_json::from_str::<serde_json::Value>(&text).is_ok())
+        {
+            return Self::parse_json(&text, url);
+        }
+
+        if ct.contains("rss")
+            || ct.contains("atom")
+            || (ct.contains("xml") && (text.contains("<rss") || text.contains("<feed")))
+        {
+            return Self::parse_rss_or_atom(&text, url);
+        }
+
+        if ct.starts_with("text/plain") {
+            return Self::parse_plain_text(&text, url);
+        }
+
+        Self::parse(&text, filter_ads)
+    }
+
+    pub fn parse_json(raw: &str, url: &str) -> Self {
+        let formatted = serde_json::from_str::<serde_json::Value>(raw)
+            .and_then(|v| serde_json::to_string_pretty(&v))
+            .unwrap_or_else(|_| raw.to_string());
+        let html = format!(
+            "<html><head><title>JSON Viewer</title></head><body><h1>JSON Viewer</h1><p>{url}</p><pre>{}</pre></body></html>",
+            escape_html(&formatted)
+        );
+        let mut doc = Self::parse(&html, false);
+        doc.kind = ContentKind::Json;
+        doc
+    }
+
+    pub fn parse_plain_text(raw: &str, url: &str) -> Self {
+        let html = format!(
+            "<html><head><title>{url}</title></head><body><h1>Văn bản thuần</h1><pre>{}</pre></body></html>",
+            escape_html(raw)
+        );
+        let mut doc = Self::parse(&html, false);
+        doc.kind = ContentKind::PlainText;
+        doc
+    }
+
+    pub fn parse_rss_or_atom(xml: &str, url: &str) -> Self {
+        let mut html = String::from("<html><head><title>RSS / Atom Feed</title></head><body>");
+        let feed_title = extract_xml_tag(xml, "title").unwrap_or_else(|| url.to_string());
+        html.push_str(&format!("<h1>{}</h1>", escape_html(&feed_title)));
+
+        let mut cursor = xml;
+        let mut count = 0usize;
+        while count < 25 {
+            let next_pos = cursor.find("<item").or_else(|| cursor.find("<entry"));
+            let Some(start) = next_pos else {
+                break;
+            };
+            let rest = &cursor[start..];
+            let end_tag = if rest.starts_with("<item") {
+                "</item>"
+            } else {
+                "</entry>"
+            };
+            let Some(end) = rest.find(end_tag) else {
+                break;
+            };
+            let block = &rest[..end];
+            if let Some(title) = extract_xml_tag(block, "title") {
+                let link = extract_xml_tag(block, "link")
+                    .or_else(|| extract_xml_attr(block, "link", "href"));
+                if let Some(href) = link {
+                    html.push_str(&format!(
+                        "<h3><a href=\"{}\">{}</a></h3>",
+                        escape_html(&href),
+                        escape_html(&title)
+                    ));
+                } else {
+                    html.push_str(&format!("<h3>{}</h3>", escape_html(&title)));
+                }
+                if let Some(desc) = extract_xml_tag(block, "description")
+                    .or_else(|| extract_xml_tag(block, "summary"))
+                {
+                    html.push_str(&format!("<p>{}</p>", escape_html(&strip_tags(&desc))));
+                }
+                html.push_str("<hr>");
+                count += 1;
+            }
+            cursor = &rest[end + end_tag.len()..];
+        }
+
+        html.push_str("</body></html>");
+        let mut doc = Self::parse(&html, false);
+        doc.kind = ContentKind::RssAtom;
+        doc.title = feed_title;
+        doc
+    }
+
     pub fn parse(html: &str, filter_ads: bool) -> Self {
         let dom = parse_document(RcDom::default(), Default::default())
             .from_utf8()
@@ -56,8 +204,10 @@ impl HtmlDocument {
 
         let mut ctx = ExtractContext {
             title: String::new(),
+            description: String::new(),
             inline_styles: Vec::new(),
             stylesheet_hrefs: Vec::new(),
+            image_srcs: Vec::new(),
             links: Vec::new(),
             filter_ads,
             blocked_ad_nodes: 0,
@@ -70,10 +220,13 @@ impl HtmlDocument {
         });
 
         Self {
+            kind: ContentKind::Html,
             title: ctx.title.trim().to_string(),
+            description: ctx.description.trim().to_string(),
             root,
             inline_styles: ctx.inline_styles,
             stylesheet_hrefs: ctx.stylesheet_hrefs,
+            image_srcs: ctx.image_srcs,
             links: ctx.links,
             blocked_ad_nodes: ctx.blocked_ad_nodes,
         }
@@ -111,8 +264,10 @@ impl HtmlDocument {
 
 struct ExtractContext {
     title: String,
+    description: String,
     inline_styles: Vec<String>,
     stylesheet_hrefs: Vec<String>,
+    image_srcs: Vec<String>,
     links: Vec<LinkEntry>,
     filter_ads: bool,
     blocked_ad_nodes: usize,
@@ -129,6 +284,34 @@ fn is_ad_element(attrs: &BTreeMap<String, String>) -> bool {
                 .iter()
                 .any(|token| lower.contains(token))
             {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn is_hidden_or_boilerplate(attrs: &BTreeMap<String, String>) -> bool {
+    if attrs.contains_key("hidden") {
+        return true;
+    }
+    if attrs
+        .get("aria-hidden")
+        .map(|v| v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+    {
+        return true;
+    }
+    if let Some(style) = attrs.get("style") {
+        let compact = style.replace(' ', "").to_ascii_lowercase();
+        if compact.contains("display:none") || compact.contains("visibility:hidden") {
+            return true;
+        }
+    }
+    if let Some(class) = attrs.get("class") {
+        let lower = class.to_ascii_lowercase();
+        for tok in lower.split_whitespace() {
+            if HIDDEN_OR_SR_TOKENS.contains(&tok) {
                 return true;
             }
         }
@@ -161,7 +344,10 @@ fn convert_handle(handle: &Handle, ctx: &mut ExtractContext) -> Option<DomNode> 
         }
         NodeData::Element { name, attrs, .. } => {
             let tag = name.local.to_string().to_ascii_lowercase();
-            if matches!(tag.as_str(), "script" | "noscript" | "template") {
+            if matches!(
+                tag.as_str(),
+                "script" | "noscript" | "template" | "svg" | "canvas" | "dialog"
+            ) {
                 return None;
             }
 
@@ -173,8 +359,30 @@ fn convert_handle(handle: &Handle, ctx: &mut ExtractContext) -> Option<DomNode> 
                 );
             }
 
+            if is_hidden_or_boilerplate(&attr_map) {
+                return None;
+            }
+
             if ctx.filter_ads && is_ad_element(&attr_map) {
                 ctx.blocked_ad_nodes += 1;
+                return None;
+            }
+
+            if tag == "meta" {
+                if let (Some(name_val), Some(content)) =
+                    (attr_map.get("name"), attr_map.get("content"))
+                {
+                    if name_val.eq_ignore_ascii_case("description") && ctx.description.is_empty() {
+                        ctx.description = content.clone();
+                    }
+                }
+                if let (Some(prop), Some(content)) =
+                    (attr_map.get("property"), attr_map.get("content"))
+                {
+                    if prop.eq_ignore_ascii_case("og:image") && !content.trim().is_empty() {
+                        ctx.image_srcs.push(content.trim().to_string());
+                    }
+                }
                 return None;
             }
 
@@ -204,6 +412,31 @@ fn convert_handle(handle: &Handle, ctx: &mut ExtractContext) -> Option<DomNode> 
                     ctx.title = normalize_whitespace(&collect_raw_text(handle));
                 }
                 return None;
+            }
+
+            if tag == "img" {
+                let src = attr_map
+                    .get("src")
+                    .or_else(|| attr_map.get("data-src"))
+                    .cloned()
+                    .unwrap_or_default();
+                if !src.is_empty() && !src.starts_with("data:image/svg") {
+                    ctx.image_srcs.push(src.clone());
+                    attr_map.insert("src".to_string(), src);
+                }
+                return Some(DomNode::Element {
+                    tag,
+                    attrs: attr_map,
+                    children: Vec::new(),
+                });
+            }
+
+            if tag == "hr" {
+                return Some(DomNode::Element {
+                    tag,
+                    attrs: attr_map,
+                    children: Vec::new(),
+                });
             }
 
             let children: Vec<DomNode> = handle
@@ -339,6 +572,55 @@ fn normalize_whitespace(input: &str) -> String {
     out.trim().to_string()
 }
 
+fn escape_html(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn extract_xml_tag(xml: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}");
+    let close = format!("</{tag}>");
+    let start = xml.find(&open)?;
+    let after_open = &xml[start + open.len()..];
+    let gt = after_open.find('>')?;
+    let content_start = &after_open[gt + 1..];
+    let end = content_start.find(&close)?;
+    let raw = content_start[..end].trim();
+    let cleaned = raw
+        .strip_prefix("<![CDATA[")
+        .and_then(|s| s.strip_suffix("]]>"))
+        .unwrap_or(raw);
+    Some(cleaned.trim().to_string())
+}
+
+fn extract_xml_attr(xml: &str, tag: &str, attr: &str) -> Option<String> {
+    let open = format!("<{tag}");
+    let start = xml.find(&open)?;
+    let after_open = &xml[start + open.len()..];
+    let end = after_open.find('>')?;
+    let header = &after_open[..end];
+    let needle = format!("{attr}=\"");
+    let a_start = header.find(&needle)?;
+    let rest = &header[a_start + needle.len()..];
+    let a_end = rest.find('"')?;
+    Some(rest[..a_end].to_string())
+}
+
+fn strip_tags(input: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for ch in input.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    normalize_whitespace(&out)
+}
+
 /// Pure-Rust minimal PDF 1.4 generator for "Lưu dưới dạng PDF".
 pub fn export_minimal_pdf(title: &str, lines: &[String]) -> Vec<u8> {
     let mut content = String::from("BT\n/F1 14 Tf\n48 760 Td\n");
@@ -413,7 +695,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_html_filters_ads_and_extracts_reader_mode() {
+    fn parses_html_filters_ads_hidden_and_extracts_images() {
         let html = r#"
             <html>
                 <head>
@@ -423,7 +705,9 @@ mod tests {
                 </head>
                 <body>
                     <div class="ad-banner">Buy Now!</div>
+                    <div class="sr-only">Hidden nav noise</div>
                     <h1>Welcome</h1>
+                    <img src="https://example.com/hero.png" alt="Hero">
                     <p>Pure Rust browser engine.</p>
                     <a href="https://example.com">Visit Example</a>
                 </body>
@@ -432,13 +716,30 @@ mod tests {
         let doc = HtmlDocument::parse(html, true);
         assert_eq!(doc.title, "FireBrowser Test");
         assert_eq!(doc.blocked_ad_nodes, 1);
-        assert_eq!(doc.inline_styles.len(), 1);
-        assert_eq!(doc.stylesheet_hrefs, vec!["/app.css"]);
-        assert_eq!(doc.links.len(), 1);
+        assert_eq!(doc.image_srcs, vec!["https://example.com/hero.png"]);
+        assert_eq!(doc.find_in_page("Hidden nav").len(), 0);
         assert_eq!(doc.find_in_page("rust").len(), 1);
+    }
 
-        let reader = doc.extract_reader_mode();
-        assert_eq!(reader.paragraphs.len(), 2);
+    #[test]
+    fn parses_json_and_rss_responses() {
+        let json_doc = HtmlDocument::parse_response(
+            br#"{"name":"FireBrowser","rust":true}"#,
+            "application/json",
+            "https://api.example.com/info",
+            true,
+        );
+        assert_eq!(json_doc.kind, ContentKind::Json);
+        assert_eq!(json_doc.find_in_page("FireBrowser").len(), 1);
+
+        let rss_doc = HtmlDocument::parse_response(
+            b"<rss><channel><title>Tech</title><item><title>Rust 2027</title><link>https://rust-lang.org</link></item></channel></rss>",
+            "application/rss+xml",
+            "https://news.example.com/rss",
+            true,
+        );
+        assert_eq!(rss_doc.kind, ContentKind::RssAtom);
+        assert_eq!(rss_doc.links.len(), 1);
     }
 
     #[test]

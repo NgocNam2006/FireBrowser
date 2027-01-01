@@ -1,9 +1,15 @@
 use fire_dom::{export_minimal_pdf, HtmlDocument};
-use fire_net::{resolve_url, AdBlocker, GoogleOAuthPkce, HttpClient, RequestOptions};
+use fire_net::{
+    decode_image_bytes, fetch_google_suggestions, resolve_url, AdBlocker, DecodedImage,
+    GoogleOAuthPkce, HttpClient, RequestOptions,
+};
 use fire_style::Stylesheet;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
 use url::Url;
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -292,6 +298,7 @@ pub struct Tab {
     pub raw_html: String,
     pub document: HtmlDocument,
     pub stylesheet: Stylesheet,
+    pub images: HashMap<String, DecodedImage>,
     pub scroll_y: f32,
     pub desktop_mode: bool,
     pub reader_mode: bool,
@@ -318,11 +325,19 @@ impl Tab {
             raw_html: home_html,
             document,
             stylesheet: Stylesheet::default(),
+            images: HashMap::new(),
             scroll_y: 0.0,
             desktop_mode: false,
             reader_mode: false,
             find_query: String::new(),
         }
+    }
+
+    pub fn image_dimensions(&self) -> HashMap<String, (u32, u32)> {
+        self.images
+            .iter()
+            .map(|(k, img)| (k.clone(), (img.width, img.height)))
+            .collect()
     }
 
     pub fn can_go_back(&self) -> bool {
@@ -350,6 +365,36 @@ struct PersistedState {
     fire_points: u64,
 }
 
+struct PageLoadedPayload {
+    nav_seq: u64,
+    tab_id: u64,
+    final_url: String,
+    raw_html: String,
+    document: HtmlDocument,
+    stylesheet: Stylesheet,
+    blocked_delta: u64,
+    direct_image: Option<(String, DecodedImage)>,
+}
+
+enum BgEvent {
+    PageLoaded(Box<PageLoadedPayload>),
+    PageError {
+        nav_seq: u64,
+        tab_id: u64,
+        target_url: String,
+        error: String,
+    },
+    ImageReady {
+        tab_id: u64,
+        src: String,
+        image: DecodedImage,
+    },
+    SuggestionsReady {
+        seq: u64,
+        suggestions: Vec<String>,
+    },
+}
+
 pub struct BrowserState {
     pub tabs: Vec<Tab>,
     pub active_tab: usize,
@@ -358,6 +403,9 @@ pub struct BrowserState {
     pub fullscreen: bool,
     pub omnibox_text: String,
     pub omnibox_focused: bool,
+    pub search_suggestions: Vec<String>,
+    pub is_loading: bool,
+    pub load_progress: f32,
     pub settings_search_query: String,
     pub settings_scroll_y: f32,
     pub menu_strip_scroll_x: f32,
@@ -382,10 +430,15 @@ pub struct BrowserState {
     pub pending_oauth: Option<GoogleOAuthPkce>,
 
     client: HttpClient,
+    nav_seq: u64,
+    suggestion_seq: u64,
+    bg_tx: Sender<BgEvent>,
+    bg_rx: Receiver<BgEvent>,
 }
 
 impl BrowserState {
     pub fn new(data_dir: PathBuf) -> Self {
+        let (bg_tx, bg_rx) = mpsc::channel();
         let mut state = Self {
             tabs: vec![Tab::new(1, false)],
             active_tab: 0,
@@ -394,6 +447,9 @@ impl BrowserState {
             fullscreen: false,
             omnibox_text: String::new(),
             omnibox_focused: false,
+            search_suggestions: Vec::new(),
+            is_loading: false,
+            load_progress: 0.0,
             settings_search_query: String::new(),
             settings_scroll_y: 0.0,
             menu_strip_scroll_x: 0.0,
@@ -416,6 +472,10 @@ impl BrowserState {
             fire_points: 100,
             pending_oauth: None,
             client: HttpClient::new(),
+            nav_seq: 0,
+            suggestion_seq: 0,
+            bg_tx,
+            bg_rx,
         };
         state.load_persisted();
         if state.settings.browser_lock_enabled {
@@ -456,7 +516,255 @@ impl BrowserState {
     pub fn navigate_omnibox(&mut self, input: &str) {
         let target = self.resolve_omnibox_input(input);
         self.omnibox_focused = false;
+        self.search_suggestions.clear();
         self.navigate(&target);
+    }
+
+    pub fn navigate_omnibox_async(&mut self, input: &str) {
+        let target = self.resolve_omnibox_input(input);
+        self.omnibox_focused = false;
+        self.search_suggestions.clear();
+        self.start_navigate_async(&target);
+    }
+
+    pub fn request_suggestions_async(&mut self, query: &str) {
+        let trimmed = query.trim().to_string();
+        if trimmed.is_empty() || trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+            self.search_suggestions.clear();
+            return;
+        }
+        self.suggestion_seq = self.suggestion_seq.wrapping_add(1);
+        let seq = self.suggestion_seq;
+        let tx = self.bg_tx.clone();
+        thread::spawn(move || {
+            let suggestions = fetch_google_suggestions(&trimmed);
+            let _ = tx.send(BgEvent::SuggestionsReady { seq, suggestions });
+        });
+    }
+
+    pub fn start_navigate_async(&mut self, target_url: &str) {
+        if target_url == "fire://newtab" {
+            self.is_loading = false;
+            self.load_progress = 0.0;
+            self.navigate("fire://newtab");
+            return;
+        }
+
+        self.nav_seq = self.nav_seq.wrapping_add(1);
+        let nav_seq = self.nav_seq;
+        let tab_id = self.current_tab().id;
+        let desktop_mode = self.current_tab().desktop_mode;
+        let opts = RequestOptions {
+            desktop_mode,
+            https_only: self.settings.https_only,
+            do_not_track: self.settings.do_not_track,
+            timeout_secs: 15,
+        };
+        let mut adblock_clone = self.adblock.clone();
+        let initial_blocked = adblock_clone.blocked_count;
+        let target = target_url.to_string();
+        let tx = self.bg_tx.clone();
+
+        self.is_loading = true;
+        self.load_progress = 0.25;
+        self.omnibox_text = target.clone();
+        self.status_banner = None;
+
+        thread::spawn(move || {
+            let client = HttpClient::new();
+            match client.fetch(&target, &opts, &mut adblock_clone) {
+                Ok(resp) => {
+                    let direct_image =
+                        if resp.content_type.to_ascii_lowercase().starts_with("image/") {
+                            decode_image_bytes(&resp.body, 900)
+                                .map(|img| (resp.final_url.clone(), img))
+                        } else {
+                            None
+                        };
+                    let doc = HtmlDocument::parse_response(
+                        &resp.body,
+                        &resp.content_type,
+                        &resp.final_url,
+                        adblock_clone.enabled,
+                    );
+                    let raw_html = resp.text_lossy();
+                    let mut sheet = Stylesheet::default();
+                    for css in &doc.inline_styles {
+                        sheet.merge(Stylesheet::parse(css));
+                    }
+                    for href in doc.stylesheet_hrefs.iter().take(3) {
+                        if let Some(css_url) = resolve_url(&resp.final_url, href) {
+                            if let Ok(css_resp) = client.fetch(&css_url, &opts, &mut adblock_clone)
+                            {
+                                sheet.merge(Stylesheet::parse(&css_resp.text_lossy()));
+                            }
+                        }
+                    }
+
+                    let img_srcs: Vec<String> = doc
+                        .image_srcs
+                        .iter()
+                        .filter(|s| !s.starts_with("data:"))
+                        .take(8)
+                        .cloned()
+                        .collect();
+                    let final_url = resp.final_url.clone();
+                    let blocked_delta =
+                        (adblock_clone.blocked_count.saturating_sub(initial_blocked))
+                            + if adblock_clone.enabled {
+                                doc.blocked_ad_nodes as u64
+                            } else {
+                                0
+                            };
+
+                    let _ = tx.send(BgEvent::PageLoaded(Box::new(PageLoadedPayload {
+                        nav_seq,
+                        tab_id,
+                        final_url: final_url.clone(),
+                        raw_html,
+                        document: doc,
+                        stylesheet: sheet,
+                        blocked_delta,
+                        direct_image,
+                    })));
+
+                    // Stream page images asynchronously without blocking page display
+                    for raw_src in img_srcs {
+                        if let Some(abs_src) = resolve_url(&final_url, &raw_src) {
+                            if let Ok(decoded) =
+                                client.fetch_image(&abs_src, 720, &opts, &mut adblock_clone)
+                            {
+                                let _ = tx.send(BgEvent::ImageReady {
+                                    tab_id,
+                                    src: raw_src,
+                                    image: decoded,
+                                });
+                            }
+                        }
+                    }
+                }
+                Err(err) => {
+                    let _ = tx.send(BgEvent::PageError {
+                        nav_seq,
+                        tab_id,
+                        target_url: target,
+                        error: err.to_string(),
+                    });
+                }
+            }
+        });
+    }
+
+    pub fn poll_background_events(&mut self) -> bool {
+        let mut changed = false;
+        if self.is_loading {
+            self.load_progress = (self.load_progress + 0.03).min(0.92);
+            changed = true;
+        }
+
+        while let Ok(evt) = self.bg_rx.try_recv() {
+            changed = true;
+            match evt {
+                BgEvent::PageLoaded(payload) => {
+                    let PageLoadedPayload {
+                        nav_seq,
+                        tab_id,
+                        final_url,
+                        raw_html,
+                        document,
+                        stylesheet,
+                        blocked_delta,
+                        direct_image,
+                    } = *payload;
+                    if nav_seq == self.nav_seq {
+                        self.is_loading = false;
+                        self.load_progress = 1.0;
+                    }
+                    self.adblock.blocked_count =
+                        self.adblock.blocked_count.saturating_add(blocked_delta);
+
+                    let page_title = if document.title.is_empty() {
+                        final_url.clone()
+                    } else {
+                        document.title.clone()
+                    };
+
+                    if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == tab_id) {
+                        let incognito = tab.incognito;
+                        if tab.history_index + 1 < tab.history_stack.len() {
+                            tab.history_stack.truncate(tab.history_index + 1);
+                        }
+                        if tab.history_stack.last().map(String::as_str) != Some(final_url.as_str())
+                        {
+                            tab.history_stack.push(final_url.clone());
+                            tab.history_index = tab.history_stack.len() - 1;
+                        }
+                        tab.url = final_url.clone();
+                        tab.title = page_title.clone();
+                        tab.raw_html = raw_html;
+                        tab.document = document;
+                        tab.stylesheet = stylesheet;
+                        tab.images.clear();
+                        if let Some((img_key, img_val)) = direct_image {
+                            tab.images.insert(img_key, img_val);
+                        }
+                        tab.scroll_y = 0.0;
+
+                        if tab.id == self.current_tab().id {
+                            self.omnibox_text = final_url.clone();
+                        }
+                        if !incognito {
+                            self.history.insert(
+                                0,
+                                HistoryEntry {
+                                    title: page_title,
+                                    url: final_url,
+                                },
+                            );
+                            self.history.truncate(200);
+                            self.fire_points = self.fire_points.saturating_add(1);
+                            self.save_persisted();
+                        }
+                    }
+                }
+                BgEvent::PageError {
+                    nav_seq,
+                    tab_id,
+                    target_url,
+                    error,
+                } => {
+                    if nav_seq == self.nav_seq {
+                        self.is_loading = false;
+                        self.load_progress = 0.0;
+                    }
+                    let err_html = format!(
+                        "<html><head><title>Không thể tải trang</title></head><body><h1>Không thể mở trang</h1><p>{target_url}</p><p>Chi tiết: {error}</p></body></html>"
+                    );
+                    let doc = HtmlDocument::parse(&err_html, false);
+                    if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == tab_id) {
+                        tab.url = target_url.clone();
+                        tab.title = "Lỗi kết nối".to_string();
+                        tab.raw_html = err_html;
+                        tab.document = doc;
+                        tab.stylesheet = Stylesheet::default();
+                        tab.images.clear();
+                        tab.scroll_y = 0.0;
+                    }
+                    self.status_banner = Some(error);
+                }
+                BgEvent::ImageReady { tab_id, src, image } => {
+                    if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == tab_id) {
+                        tab.images.insert(src, image);
+                    }
+                }
+                BgEvent::SuggestionsReady { seq, suggestions } => {
+                    if seq == self.suggestion_seq && self.omnibox_focused {
+                        self.search_suggestions = suggestions;
+                    }
+                }
+            }
+        }
+        changed
     }
 
     pub fn navigate(&mut self, target_url: &str) {

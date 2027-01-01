@@ -1,7 +1,7 @@
 use cssparser::{Parser, ParserInput, Token};
 use fire_dom::DomNode;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use taffy::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +26,7 @@ impl RgbaColor {
 pub struct ComputedStyle {
     pub color: RgbaColor,
     pub background: Option<RgbaColor>,
+    pub left_accent: Option<RgbaColor>,
     pub font_size: f32,
     pub bold: bool,
     pub margin_bottom: f32,
@@ -38,6 +39,7 @@ impl Default for ComputedStyle {
         Self {
             color: RgbaColor::rgb(232, 234, 237),
             background: None,
+            left_accent: None,
             font_size: 16.0,
             bold: false,
             margin_bottom: 8.0,
@@ -131,7 +133,13 @@ impl Stylesheet {
         }
     }
 
-    pub fn resolve_tag_style(&self, tag: &str, dark_mode: bool, font_scale: f32) -> ComputedStyle {
+    pub fn resolve_element_style(
+        &self,
+        tag: &str,
+        attrs: &BTreeMap<String, String>,
+        dark_mode: bool,
+        font_scale: f32,
+    ) -> ComputedStyle {
         let mut style = ComputedStyle {
             color: if dark_mode {
                 RgbaColor::rgb(232, 234, 237)
@@ -143,17 +151,17 @@ impl Stylesheet {
 
         match tag {
             "h1" => {
-                style.font_size = 26.0;
+                style.font_size = 24.0;
                 style.bold = true;
                 style.margin_bottom = 14.0;
             }
             "h2" => {
-                style.font_size = 22.0;
+                style.font_size = 20.0;
                 style.bold = true;
                 style.margin_bottom = 12.0;
             }
-            "h3" => {
-                style.font_size = 19.0;
+            "h3" | "h4" => {
+                style.font_size = 18.0;
                 style.bold = true;
                 style.margin_bottom = 10.0;
             }
@@ -165,13 +173,31 @@ impl Stylesheet {
                 };
             }
             "pre" | "code" => {
+                style.font_size = 13.5;
+                style.background = Some(if dark_mode {
+                    RgbaColor::rgb(36, 40, 46)
+                } else {
+                    RgbaColor::rgb(240, 242, 245)
+                });
+                style.padding = 10.0;
+            }
+            "blockquote" => {
+                style.background = Some(if dark_mode {
+                    RgbaColor::rgb(34, 38, 44)
+                } else {
+                    RgbaColor::rgb(244, 240, 238)
+                });
+                style.left_accent = Some(RgbaColor::rgb(244, 98, 42));
+                style.padding = 12.0;
+            }
+            "button" | "input" => {
                 style.font_size = 14.0;
                 style.background = Some(if dark_mode {
-                    RgbaColor::rgb(38, 41, 46)
+                    RgbaColor::rgb(50, 55, 62)
                 } else {
-                    RgbaColor::rgb(241, 243, 244)
+                    RgbaColor::rgb(232, 235, 240)
                 });
-                style.padding = 8.0;
+                style.padding = 9.0;
             }
             _ => {}
         }
@@ -179,10 +205,44 @@ impl Stylesheet {
         if let Some(decls) = self.rules.get(tag) {
             apply_declarations(decls, &mut style);
         }
+        if let Some(class_attr) = attrs.get("class") {
+            for cls in class_attr.split_whitespace() {
+                let key = format!(".{}", cls.to_ascii_lowercase());
+                if let Some(decls) = self.rules.get(&key) {
+                    apply_declarations(decls, &mut style);
+                }
+            }
+        }
+        if let Some(id_attr) = attrs.get("id") {
+            let key = format!("#{}", id_attr.to_ascii_lowercase());
+            if let Some(decls) = self.rules.get(&key) {
+                apply_declarations(decls, &mut style);
+            }
+        }
+        if let Some(inline) = attrs.get("style") {
+            let inline_decls = parse_inline_style(inline);
+            apply_declarations(&inline_decls, &mut style);
+        }
 
-        style.font_size = (style.font_size * font_scale).clamp(10.0, 42.0);
+        style.font_size = (style.font_size * font_scale).clamp(11.0, 96.0);
+        style.padding *= font_scale.clamp(1.0, 3.5);
+        style.margin_bottom *= font_scale.clamp(1.0, 3.5);
         style
     }
+}
+
+fn parse_inline_style(raw: &str) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    for decl in raw.split(';') {
+        if let Some((k, v)) = decl.split_once(':') {
+            let key = k.trim().to_ascii_lowercase();
+            let val = v.trim().to_string();
+            if !key.is_empty() && !val.is_empty() {
+                map.insert(key, val);
+            }
+        }
+    }
+    map
 }
 
 fn apply_declarations(decls: &HashMap<String, String>, style: &mut ComputedStyle) {
@@ -254,6 +314,20 @@ pub enum DisplayItem {
         color: RgbaColor,
         radius: f32,
     },
+    Divider {
+        x: f32,
+        y: f32,
+        w: f32,
+        color: RgbaColor,
+    },
+    Image {
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        src: String,
+        alt: String,
+    },
     Text {
         x: f32,
         y: f32,
@@ -281,10 +355,22 @@ pub struct DisplayList {
     pub content_height: f32,
 }
 
-struct BlockDraft {
-    lines: Vec<String>,
-    style: ComputedStyle,
-    href: Option<String>,
+enum DraftKind {
+    Text {
+        lines: Vec<String>,
+        style: ComputedStyle,
+        href: Option<String>,
+    },
+    Image {
+        src: String,
+        alt: String,
+        width: f32,
+        height: f32,
+        href: Option<String>,
+    },
+    Divider {
+        color: RgbaColor,
+    },
 }
 
 pub fn build_display_list(
@@ -295,8 +381,30 @@ pub fn build_display_list(
     font_scale: f32,
     find_query: Option<&str>,
 ) -> DisplayList {
+    let empty_dims = HashMap::new();
+    build_display_list_with_images(
+        root,
+        stylesheet,
+        viewport_width,
+        dark_mode,
+        font_scale,
+        find_query,
+        &empty_dims,
+    )
+}
+
+pub fn build_display_list_with_images(
+    root: &DomNode,
+    stylesheet: &Stylesheet,
+    viewport_width: f32,
+    dark_mode: bool,
+    font_scale: f32,
+    find_query: Option<&str>,
+    image_dims: &HashMap<String, (u32, u32)>,
+) -> DisplayList {
     let mut drafts = Vec::new();
-    let max_text_width = (viewport_width - 32.0).max(120.0);
+    let side_pad = (16.0 * font_scale.clamp(1.0, 3.0)).min(viewport_width * 0.08);
+    let max_text_width = (viewport_width - side_pad * 2.0).max(120.0);
     collect_blocks(
         root,
         stylesheet,
@@ -304,6 +412,7 @@ pub fn build_display_list(
         dark_mode,
         font_scale,
         None,
+        image_dims,
         &mut drafts,
     );
 
@@ -311,19 +420,29 @@ pub fn build_display_list(
     let mut child_nodes = Vec::with_capacity(drafts.len());
 
     for draft in &drafts {
-        let line_height = draft.style.font_size * 1.4;
-        let height = (draft.lines.len().max(1) as f32) * line_height + draft.style.padding * 2.0;
+        let (w_box, h_box, mb) = match draft {
+            DraftKind::Text { lines, style, .. } => {
+                let lh = style.font_size * 1.42;
+                let h = (lines.len().max(1) as f32) * lh + style.padding * 2.0;
+                (max_text_width, h, style.margin_bottom)
+            }
+            DraftKind::Image { width, height, .. } => {
+                (*width, *height, 12.0 * font_scale.clamp(1.0, 3.0))
+            }
+            DraftKind::Divider { .. } => (max_text_width, 2.0, 12.0 * font_scale.clamp(1.0, 3.0)),
+        };
+
         let node = tree
             .new_leaf(Style {
                 size: Size {
-                    width: length(max_text_width),
-                    height: length(height),
+                    width: length(w_box),
+                    height: length(h_box),
                 },
                 margin: Rect {
                     left: length(0.0_f32),
                     right: length(0.0_f32),
                     top: length(0.0_f32),
-                    bottom: length(draft.style.margin_bottom),
+                    bottom: length(mb),
                 },
                 ..Default::default()
             })
@@ -337,10 +456,10 @@ pub fn build_display_list(
                 display: Display::Flex,
                 flex_direction: FlexDirection::Column,
                 padding: Rect {
-                    left: length(16.0_f32),
-                    right: length(16.0_f32),
-                    top: length(16.0_f32),
-                    bottom: length(24.0_f32),
+                    left: length(side_pad),
+                    right: length(side_pad),
+                    top: length(side_pad),
+                    bottom: length(side_pad * 1.8),
                 },
                 size: Size {
                     width: length(viewport_width),
@@ -374,51 +493,99 @@ pub fn build_display_list(
         let bw = layout.size.width;
         let bh = layout.size.height;
 
-        if let Some(bg) = draft.style.background {
-            list.items.push(DisplayItem::Rect {
-                x: bx,
-                y: by,
-                w: bw,
-                h: bh,
-                color: bg,
-                radius: 8.0,
-            });
-        }
-
-        if let Some(ref href) = draft.href {
-            list.link_hitboxes.push(LinkHitbox {
-                x: bx,
-                y: by,
-                w: bw,
-                h: bh,
-                href: href.clone(),
-            });
-        }
-
-        let line_height = draft.style.font_size * 1.4;
-        for (i, line) in draft.lines.into_iter().enumerate() {
-            let ly = by + draft.style.padding + (i as f32) * line_height;
-            if let Some(ref needle) = highlight_needle {
-                if line.to_lowercase().contains(needle) {
+        match draft {
+            DraftKind::Divider { color } => {
+                list.items.push(DisplayItem::Divider {
+                    x: bx,
+                    y: by,
+                    w: bw,
+                    color,
+                });
+            }
+            DraftKind::Image { src, alt, href, .. } => {
+                if let Some(ref href_url) = href {
+                    list.link_hitboxes.push(LinkHitbox {
+                        x: bx,
+                        y: by,
+                        w: bw,
+                        h: bh,
+                        href: href_url.clone(),
+                    });
+                }
+                list.items.push(DisplayItem::Image {
+                    x: bx,
+                    y: by,
+                    w: bw,
+                    h: bh,
+                    src,
+                    alt,
+                });
+            }
+            DraftKind::Text { lines, style, href } => {
+                if let Some(bg) = style.background {
                     list.items.push(DisplayItem::Rect {
-                        x: bx + draft.style.padding - 2.0,
+                        x: bx,
+                        y: by,
+                        w: bw,
+                        h: bh,
+                        color: bg,
+                        radius: 10.0,
+                    });
+                }
+                if let Some(accent) = style.left_accent {
+                    list.items.push(DisplayItem::Rect {
+                        x: bx,
+                        y: by,
+                        w: 4.0 * font_scale.clamp(1.0, 3.0),
+                        h: bh,
+                        color: accent,
+                        radius: 2.0,
+                    });
+                }
+
+                if let Some(ref href_url) = href {
+                    list.link_hitboxes.push(LinkHitbox {
+                        x: bx,
+                        y: by,
+                        w: bw,
+                        h: bh,
+                        href: href_url.clone(),
+                    });
+                }
+
+                let line_height = style.font_size * 1.42;
+                let text_x = bx
+                    + style.padding
+                    + if style.left_accent.is_some() {
+                        6.0 * font_scale.clamp(1.0, 3.0)
+                    } else {
+                        0.0
+                    };
+                for (i, line) in lines.into_iter().enumerate() {
+                    let ly = by + style.padding + (i as f32) * line_height;
+                    if let Some(ref needle) = highlight_needle {
+                        if line.to_lowercase().contains(needle) {
+                            list.items.push(DisplayItem::Rect {
+                                x: text_x - 2.0,
+                                y: ly,
+                                w: (bw - style.padding * 2.0).max(20.0),
+                                h: line_height,
+                                color: RgbaColor::rgba(251, 188, 4, 90),
+                                radius: 4.0,
+                            });
+                        }
+                    }
+                    list.items.push(DisplayItem::Text {
+                        x: text_x,
                         y: ly,
-                        w: bw - draft.style.padding * 2.0 + 4.0,
-                        h: line_height,
-                        color: RgbaColor::rgba(251, 188, 4, 90),
-                        radius: 4.0,
+                        text: line,
+                        font_size: style.font_size,
+                        color: style.color,
+                        bold: style.bold,
+                        href: href.clone(),
                     });
                 }
             }
-            list.items.push(DisplayItem::Text {
-                x: bx + draft.style.padding,
-                y: ly,
-                text: line,
-                font_size: draft.style.font_size,
-                color: draft.style.color,
-                bold: draft.style.bold,
-                href: draft.href.clone(),
-            });
         }
     }
 
@@ -426,6 +593,7 @@ pub fn build_display_list(
     list
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_blocks(
     node: &DomNode,
     stylesheet: &Stylesheet,
@@ -433,15 +601,17 @@ fn collect_blocks(
     dark_mode: bool,
     font_scale: f32,
     active_href: Option<&str>,
-    out: &mut Vec<BlockDraft>,
+    image_dims: &HashMap<String, (u32, u32)>,
+    out: &mut Vec<DraftKind>,
 ) {
     match node {
         DomNode::Text(text) => {
             let tag = if active_href.is_some() { "a" } else { "p" };
-            let style = stylesheet.resolve_tag_style(tag, dark_mode, font_scale);
+            let empty_attrs = BTreeMap::new();
+            let style = stylesheet.resolve_element_style(tag, &empty_attrs, dark_mode, font_scale);
             let lines = wrap_text(text, max_width, style.font_size);
             if !lines.is_empty() {
-                out.push(BlockDraft {
+                out.push(DraftKind::Text {
                     lines,
                     style,
                     href: active_href.map(ToOwned::to_owned),
@@ -453,8 +623,103 @@ fn collect_blocks(
             attrs,
             children,
         } => {
-            let style = stylesheet.resolve_tag_style(tag, dark_mode, font_scale);
+            let style = stylesheet.resolve_element_style(tag, attrs, dark_mode, font_scale);
             if style.display_none {
+                return;
+            }
+
+            if tag == "hr" {
+                out.push(DraftKind::Divider {
+                    color: if dark_mode {
+                        RgbaColor::rgb(62, 66, 74)
+                    } else {
+                        RgbaColor::rgb(218, 220, 226)
+                    },
+                });
+                return;
+            }
+
+            if tag == "img" {
+                let src = attrs.get("src").cloned().unwrap_or_default();
+                let alt = attrs
+                    .get("alt")
+                    .cloned()
+                    .filter(|a| !a.trim().is_empty())
+                    .unwrap_or_else(|| "Hình ảnh".to_string());
+                if !src.is_empty() {
+                    let (w_img, h_img) = if let Some(&(iw, ih)) = image_dims.get(&src) {
+                        let scale = (max_width / (iw.max(1) as f32)).min(1.0);
+                        let rw = (iw as f32 * scale).max(48.0);
+                        let rh = (ih as f32 * scale).clamp(32.0, max_width * 1.15);
+                        (rw, rh)
+                    } else {
+                        (max_width, (120.0 * font_scale.clamp(1.0, 2.5)).min(260.0))
+                    };
+                    out.push(DraftKind::Image {
+                        src,
+                        alt,
+                        width: w_img,
+                        height: h_img,
+                        href: active_href.map(ToOwned::to_owned),
+                    });
+                }
+                return;
+            }
+
+            if matches!(tag.as_str(), "video" | "audio") {
+                let label = if tag == "video" {
+                    "[Video] Nội dung media trên trang"
+                } else {
+                    "[Audio] Tệp âm thanh trên trang"
+                };
+                out.push(DraftKind::Text {
+                    lines: vec![label.to_string()],
+                    style: ComputedStyle {
+                        background: Some(if dark_mode {
+                            RgbaColor::rgb(42, 46, 54)
+                        } else {
+                            RgbaColor::rgb(236, 238, 242)
+                        }),
+                        padding: 12.0 * font_scale.clamp(1.0, 2.5),
+                        ..style
+                    },
+                    href: active_href.map(ToOwned::to_owned),
+                });
+                return;
+            }
+
+            if tag == "tr" {
+                let cells: Vec<String> = children
+                    .iter()
+                    .map(|c| match c {
+                        DomNode::Element { children: cc, .. } => flatten_text(cc),
+                        DomNode::Text(t) => t.clone(),
+                    })
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                if !cells.is_empty() {
+                    let row_text = cells.join("  |  ");
+                    let lines = wrap_text(&row_text, max_width, style.font_size);
+                    out.push(DraftKind::Text {
+                        lines,
+                        style,
+                        href: active_href.map(ToOwned::to_owned),
+                    });
+                }
+                return;
+            }
+
+            if tag == "input" {
+                let placeholder = attrs
+                    .get("placeholder")
+                    .or_else(|| attrs.get("value"))
+                    .cloned()
+                    .unwrap_or_else(|| "Ô nhập liệu".to_string());
+                out.push(DraftKind::Text {
+                    lines: vec![format!("[ {placeholder} ]")],
+                    style,
+                    href: active_href.map(ToOwned::to_owned),
+                });
                 return;
             }
 
@@ -466,8 +731,9 @@ fn collect_blocks(
 
             if matches!(
                 tag.as_str(),
-                "h1" | "h2" | "h3" | "h4" | "p" | "li" | "a" | "pre" | "blockquote"
-            ) {
+                "h1" | "h2" | "h3" | "h4" | "p" | "li" | "a" | "pre" | "blockquote" | "button"
+            ) && !contains_img(children)
+            {
                 let text = flatten_text(children);
                 if !text.is_empty() {
                     let prefix = if tag == "li" { "• " } else { "" };
@@ -477,7 +743,7 @@ fn collect_blocks(
                         (max_width - style.padding * 2.0).max(80.0),
                         style.font_size,
                     );
-                    out.push(BlockDraft {
+                    out.push(DraftKind::Text {
                         lines,
                         style,
                         href: next_href.map(ToOwned::to_owned),
@@ -488,11 +754,18 @@ fn collect_blocks(
 
             for child in children {
                 collect_blocks(
-                    child, stylesheet, max_width, dark_mode, font_scale, next_href, out,
+                    child, stylesheet, max_width, dark_mode, font_scale, next_href, image_dims, out,
                 );
             }
         }
     }
+}
+
+fn contains_img(nodes: &[DomNode]) -> bool {
+    nodes.iter().any(|n| match n {
+        DomNode::Element { tag, children, .. } => tag == "img" || contains_img(children),
+        DomNode::Text(_) => false,
+    })
 }
 
 fn flatten_text(nodes: &[DomNode]) -> String {
@@ -548,13 +821,29 @@ mod tests {
     use fire_dom::HtmlDocument;
 
     #[test]
-    fn parses_css_and_builds_taffy_display_list() {
-        let html = "<h1>FireBrowser</h1><p>Fast pure Rust layout.</p><a href=\"https://google.com\">Google</a>";
+    fn parses_css_images_and_builds_taffy_display_list() {
+        let html = r#"
+            <h1 style="color: #ff5722">FireBrowser</h1>
+            <img src="https://example.com/pic.png" alt="Demo">
+            <hr>
+            <blockquote>Fast pure Rust layout.</blockquote>
+            <a href="https://google.com">Google</a>
+        "#;
         let doc = HtmlDocument::parse(html, true);
-        let css = Stylesheet::parse("h1 { color: #ff5722; font-size: 28px; }");
-        let list = build_display_list(&doc.root, &css, 360.0, true, 1.0, Some("Rust"));
-        assert!(list.content_height > 60.0);
+        let css = Stylesheet::parse("h1 { font-size: 28px; }");
+        let mut dims = HashMap::new();
+        dims.insert("https://example.com/pic.png".to_string(), (800, 400));
+        let list =
+            build_display_list_with_images(&doc.root, &css, 360.0, true, 1.0, Some("Rust"), &dims);
+        assert!(list.content_height > 120.0);
         assert_eq!(list.link_hitboxes.len(), 1);
-        assert!(list.items.len() >= 3);
+        assert!(list
+            .items
+            .iter()
+            .any(|it| matches!(it, DisplayItem::Image { .. })));
+        assert!(list
+            .items
+            .iter()
+            .any(|it| matches!(it, DisplayItem::Divider { .. })));
     }
 }
